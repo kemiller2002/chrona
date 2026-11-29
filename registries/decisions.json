@@ -611,6 +611,54 @@
     "version": "1.2.0"
   },
   {
+    "created": "2026-11-29",
+    "derived_from": [
+      "DF-CHRONA-2026-0005"
+    ],
+    "id": "DF-CHRONA-2026-0008",
+    "owners": [
+      "chrona"
+    ],
+    "path": "research/decisions/DF-CHRONA-2026-0008--publication-records-before-sending-through-a-summa-port.md",
+    "provenance": {
+      "contributions": {
+        "EXE-20261129T085248479Z-fe84476b": {
+          "actor": {
+            "id": "anthropic/claude-code",
+            "kind": "agent",
+            "model": "unknown",
+            "provider": "anthropic",
+            "runtime": "claude-code"
+          },
+          "at": "2026-11-29T09:03:29.207Z",
+          "operations": [
+            "created"
+          ],
+          "reason": "Record the Summa publication transport design (WI-0061)"
+        }
+      }
+    },
+    "related_documents": [
+      "research/decisions/DF-CHRONA-2026-0005--records-on-github-through-arca-behind-the-store-port.md",
+      "docs/requirements/implementation-gap-analysis.md"
+    ],
+    "review_cycle": "on-trigger",
+    "status": "accepted",
+    "superseded_by": [],
+    "supersedes": [],
+    "tags": [
+      "summa",
+      "integration",
+      "publication",
+      "transport",
+      "arca",
+      "idempotency"
+    ],
+    "title": "Publications are recorded as Arca records before they are sent, and reach Summa through a port whose first implementation is the batch Summa reads today",
+    "updated": "2026-11-29",
+    "version": "1.0.0"
+  },
+  {
     "created": "2026-10-05",
     "id": "DF-CHRONA-FND-2026-0001",
     "owners": [

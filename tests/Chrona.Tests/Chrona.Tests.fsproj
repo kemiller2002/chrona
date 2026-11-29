@@ -73,6 +73,7 @@
     <Compile Include="AppBoundaryPackTests.fs" />
     <Compile Include="DeepLinkTests.fs" />
     <Compile Include="SummaBillingTests.fs" />
+    <Compile Include="SummaTransportTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

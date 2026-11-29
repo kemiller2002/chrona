@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "repository": "chrona",
-  "nextSeq": 89,
+  "nextSeq": 90,
   "items": [
     {
       "id": "WI-0001",
@@ -1352,10 +1352,10 @@
       "description": "Split from WI-0037, which installed Summa's contract (summa-contracts 0.1.0) and mapped Chrona onto it (Chrona.Integration.SummaBilling, golden vectors). Remaining: the review workflow's records (submissions, approvals, publication records, Summa's invoice and adjustment reports) are kept only in the page's memory and must be stored as Arca records like the activities (so a publication's source revision is checked on load, CHX-390); the transport that delivers Chrona's messages to Summa and Summa's feedback to Chrona (where Summa receives them, for example an inbox in the data repository or Summa's own endpoint, is Summa's decision); retries by publication id; and the screens to stage and publish time and to see invoiced and adjustment obligations. Scenarios 35-38. Requirements 17 (CHX-170 remainder), 45 (CHX-450 remainder) and 39 (CHX-390 remainder). Depends on the transport Summa chooses and on WI-0036 (stored submissions and approvals). Also the CHX-260 remainder: a stable CHRONA diagnostic for a message of an unsupported contract version from Summa. Also the CHX-340 remainder: Summa's invoice and adjustment feedback as obligations.",
       "tags": [],
       "priority": "high",
-      "status": "captured",
+      "status": "ready",
       "attachments": [],
       "createdAt": "2026-10-08T15:45:49Z",
-      "updatedAt": "2026-10-09T03:24:23.000Z",
+      "updatedAt": "2026-11-29T08:52:47.000Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",
@@ -1965,6 +1965,27 @@
       "attachments": [],
       "createdAt": "2026-11-26T00:22:26.422Z",
       "updatedAt": "2026-11-26T00:45:55Z",
+      "createdBy": "unknown",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "anthropic/claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
+    },
+    {
+      "id": "WI-0089",
+      "title": "Chrona 12c: publication screens and the stored outbox on GitHub - stage, publish, hand off to Summa and paste its feedback in the app; store the chrona.publication and chrona.summa-feedback records through the store port (CHX-170, CHX-390, CHX-450, CHX-340 remainders)",
+      "description": "Split from WI-0061, which recorded publications before sending (Chrona.Summa.Outbox, chrona.publication records), applies Summa's feedback exactly once (chrona.summa-feedback receipts) and reaches Summa through a port (Chrona.Summa.Transport; first implementation the batch Summa's import reads, DF-SUMMA-2026-0039), tested against a fake Summa endpoint and Arca's in-memory provider (DF-CHRONA-2026-0008). Remaining: the engine and store use it - screens to stage and publish time, copy the hand-off batch and confirm it was handed off, paste Summa's feedback, and see refused messages, unapplied feedback, invoiced and adjustment-required time as obligations (CHX-340); the outbox read and written through the store port on GitHub in the same commit as the activities feedback changes, with PublicationRecord.unsourced run on load (CHX-390); a Summa endpoint implementation once Summa chooses one; the real end-to-end check once Summa is deployed (Summa WI-0036). Requirements 17 (CHX-170), 39 (CHX-390), 45 (CHX-450), 34 (CHX-340).",
+      "tags": [],
+      "priority": "high",
+      "status": "captured",
+      "attachments": [],
+      "createdAt": "2026-11-29T09:03:55.746Z",
+      "updatedAt": "2026-11-29T09:03:55.746Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",

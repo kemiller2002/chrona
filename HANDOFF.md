@@ -52,7 +52,7 @@ for the diagnosis, the evidence, and one unexercised watch item.
 - Requirement coverage per section is tracked in
   [`docs/requirements/implementation-gap-analysis.md`](docs/requirements/implementation-gap-analysis.md)
   (`CHX-NNM` ids, baseline and current columns; `GapAnalysisTests` holds the
-  counts). 37 tested, 25 partial, 2 missing of 64 (baseline 0 / 7 / 57).
+  counts). 54 tested, 10 partial, 0 missing of 64 (baseline 0 / 7 / 57).
 - `src/Chrona.Domain` is the pure time domain: `Diagnostics`, `Time`,
   `Activity`, `Overlap`, `ManualEntry` (WI-0020), `Ledger` (WI-0021),
   `Timer` (WI-0022), `Billing` and `Review` (WI-0023), `Compatibility`
@@ -191,8 +191,25 @@ for the diagnosis, the evidence, and one unexercised watch item.
 - Summa (WI-0037): Summa's Chrona-to-Summa billing contract
   (summa-contracts 0.1.0, echelon-current 1.8.0) is installed by Conditor;
   `src/Chrona.Summa` maps Chrona's published, withdrawn, invoiced and
-  adjustment facts onto it, and every golden vector round-trips. The
-  transport, stored publication records and screens are WI-0061.
+  adjustment facts onto it, and every golden vector round-trips.
+- Summa transport and publication records (WI-0061, DF-CHRONA-2026-0008):
+  Summa receives Chrona's time today only as a pasted batch, one canonical
+  message per line (DF-SUMMA-2026-0039), and names no automatic feed, so
+  Chrona records first and sends through a port. `Chrona.Summa.Outbox`
+  records each `BillableTimePublished` and `PublicationWithdrawn` before it
+  is sent (`chrona.publication`, `PublicationRecord`), keyed by the
+  contract's idempotency key; failed or unanswered sends are retried as the
+  same message, refused ones are not sent again, and other content under a
+  recorded id is refused. Summa's feedback gets an immutable
+  `chrona.summa-feedback` receipt and is applied exactly once, only for a
+  publication recorded here (stable codes otherwise, including
+  `CHRONA.INTEGRATION.UNSUPPORTED_CONTRACT_VERSION`). `Transport.exchange`
+  drives an `Endpoint`; `Transport.Handoff` is the batch Summa reads.
+  Loading validates the records; `PublicationRecord.unsourced` reports a
+  publication without its source revision. Tested in `SummaTransportTests`
+  against a fake Summa endpoint and Arca's in-memory provider; not yet used
+  by the engine or the GitHub store (WI-0089), and no real end-to-end check
+  against Summa (waits on Summa WI-0036).
 - The device's timer (WI-0055): the active or stopped timer is kept in this
   browser per account (`TimerRecord`), recovered explicitly at startup, and
   keeps working when the records cannot be opened; a timer overlapping time
@@ -252,7 +269,7 @@ for the diagnosis, the evidence, and one unexercised watch item.
   every address names the one worked in (`?org=`), and a link into another
   switches to it; candidate review comes with WI-0038.
 - Not built: the iPhone VoiceOver pass (WI-0068),
-  the Summa transport (WI-0061), submission and approval screens (need actors and
+  the Summa publication screens and the outbox on GitHub (WI-0089), submission and approval screens (need actors and
   authorization, WI-0030 after Fides), and reports over stored data across
   people and organizations (WI-0039).
 - The legacy `time-tracking-application` is reconstructed, not migrated
@@ -263,7 +280,7 @@ for the diagnosis, the evidence, and one unexercised watch item.
 
 ## Next action (time domain)
 
-The iPhone VoiceOver pass, by a person (WI-0068); the Summa transport once Summa chooses it (WI-0061);
+The iPhone VoiceOver pass, by a person (WI-0068); the Summa publication screens and the stored outbox on GitHub (WI-0089), and a Summa endpoint once Summa chooses one;
 the real sign-in and storage check once a deployment exists (WI-0052).
 
 ## Unresolved questions

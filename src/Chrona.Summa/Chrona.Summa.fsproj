@@ -9,6 +9,9 @@
 
   <ItemGroup>
     <Compile Include="Billing.fs" />
+    <Compile Include="Outbox.fs" />
+    <Compile Include="PublicationRecord.fs" />
+    <Compile Include="Transport.fs" />
   </ItemGroup>
 
   <ItemGroup>

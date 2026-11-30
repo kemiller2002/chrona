@@ -104,6 +104,19 @@ type Diagnostic =
     | AlreadyAMember of principalId: string * organizationId: string
     | LastAdministrator of organizationId: string
     | CapabilityNotForKind of capability: string * kind: string
+    // Publication transport and Summa's feedback (WI-0061, expansion 17,
+    // 26, 39 and 45).
+    /// A message from Summa names a contract version this Chrona cannot read.
+    | UnsupportedContractVersion of detail: string
+    /// A message from Summa that is not a message of the contract.
+    | InvalidContractMessage of detail: string
+    /// Summa's feedback names a publication Chrona never recorded.
+    | UnknownPublication of publicationId: string
+    /// A stored publication whose source activity or revision Chrona does
+    /// not hold.
+    | PublicationWithoutSource of publicationId: string
+    /// The same publication message id was recorded with other content.
+    | PublicationRecordConflict of messageId: string
 
 /// The stable code: `CHRONA.<AREA>.<NAME>`.
 let code =
@@ -182,3 +195,8 @@ let code =
     | AlreadyAMember _ -> "CHRONA.AUTH.ALREADY_A_MEMBER"
     | LastAdministrator _ -> "CHRONA.AUTH.LAST_ADMINISTRATOR"
     | CapabilityNotForKind _ -> "CHRONA.AUTH.CAPABILITY_NOT_FOR_KIND"
+    | UnsupportedContractVersion _ -> "CHRONA.INTEGRATION.UNSUPPORTED_CONTRACT_VERSION"
+    | InvalidContractMessage _ -> "CHRONA.INTEGRATION.INVALID_MESSAGE"
+    | UnknownPublication _ -> "CHRONA.PUBLICATION.UNKNOWN"
+    | PublicationWithoutSource _ -> "CHRONA.INTEGRITY.PUBLICATION_WITHOUT_SOURCE"
+    | PublicationRecordConflict _ -> "CHRONA.PUBLICATION.RECORD_CONFLICT"

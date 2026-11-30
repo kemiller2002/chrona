@@ -44,6 +44,15 @@ and feel and its rules, rebuilt on Limen, Forma, Aegis and Folio
 - One tab holds the unsent changes (WI-0067): a Web Lock through Arca's
   `LocalStorageQueue.own`; another tab says so and can take them over when
   the holding tab closes.
+- Summa publication records and transport (WI-0061, DF-CHRONA-2026-0008):
+  `Chrona.Summa` records every message for Summa as a `chrona.publication`
+  Arca record before it is sent, retries it as the same message (the
+  publication id is the contract's idempotency key), and applies Summa's
+  feedback exactly once through immutable `chrona.summa-feedback` receipts;
+  Summa is reached through a port (`Transport`) whose first implementation
+  is the batch Summa's import reads. Tested against a fake Summa endpoint
+  and Arca's in-memory provider; the screens and the store wiring are
+  WI-0089, the real check waits on Summa's deployment (Summa WI-0036).
 - `Chrona.Engine` and `Chrona.Application`: the Limen engine and its Aegis
   boundary; `Chrona.Wasm`: the WebAssembly shim.
 - The Chrona Forma brand (`brand/chrona.brand.json`) and the legacy
@@ -55,7 +64,7 @@ and feel and its rules, rebuilt on Limen, Forma, Aegis and Folio
 ## Not yet built
 
 Real sign-in and storage
-against a deployed Fides exchange (WI-0052), the iPhone VoiceOver pass by a person (WI-0068), and the Summa transport (WI-0061; the contract itself is installed and mapped, WI-0037). A deployment with a data
+against a deployed Fides exchange (WI-0052), the iPhone VoiceOver pass by a person (WI-0068), and the Summa publication screens and the outbox stored through the store port on GitHub (WI-0089; the records, transport port and feedback rules are WI-0061, the contract WI-0037). A deployment with a data
 location keeps its records on GitHub through Arca (WI-0032); a local
 deployment keeps them in the tab.
 

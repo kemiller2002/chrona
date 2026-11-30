@@ -25,8 +25,10 @@ let ``the engine depends on the domain alone`` () =
     Assert.Equal<Set<string>>(set [ "Chrona.Domain" ], references "src/Chrona.Engine/Chrona.Engine.fsproj")
 
 [<Fact>]
-let ``the application sits on the engine and the receiver-owned integration contract`` () =
-    Assert.Equal<Set<string>>(set [ "Chrona.Engine"; "Chrona.Integration" ], references "src/Chrona.Application/Chrona.Application.fsproj")
+let ``the application sits on the engine, the receiver-owned integration contract and the Summa mapping`` () =
+    // The Summa mapping is pure; the application stores its outbox through
+    // the store port (WI-0089). The engine still knows nothing of it.
+    Assert.Equal<Set<string>>(set [ "Chrona.Engine"; "Chrona.Integration"; "Chrona.Summa" ], references "src/Chrona.Application/Chrona.Application.fsproj")
 
 [<Fact>]
 let ``the browser assembly hosts the application and nothing below it directly`` () =

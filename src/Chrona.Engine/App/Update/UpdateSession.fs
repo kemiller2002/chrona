@@ -158,6 +158,7 @@ let internal storeOpened (contents: StoreContents) (model: Model) =
         Reviews = contents.Reviews
         Reviewing = contents.Reviewing
         Candidates = contents.Candidates
+        Publications = contents.Publications
         // Said once, when they first open, with what recovering the timer
         // found; reading a further month is quiet.
         Announcement =

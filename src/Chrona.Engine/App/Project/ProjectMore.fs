@@ -133,6 +133,42 @@ let internal inboxView (model: Model) =
                   t "receipt" $"records/chrona.receipt/{source}/{observation}.json"
                   t "candidate" candidate ] ] ]
 
+/// What Chrona holds for Summa (17, 34, 39; WI-0089): the batch to hand over,
+/// what Summa refused, and feedback that was not applied. Read-only: staging,
+/// handing over and pasting feedback are the next screens.
+let internal publicationView (model: Model) =
+    let status = model.Publications
+
+    let invoiced =
+        model.Ledger.Activities
+        |> Map.toList
+        |> List.map snd
+        |> List.filter (fun a -> a.Record = Activity.Recorded && a.Publication = Activity.InvoicedExternally)
+
+    let summary =
+        [ plural status.Awaiting.Length "message waits" "messages wait" + " to be handed to Summa."
+          $"{status.Delivered} accepted by Summa."
+          if not invoiced.IsEmpty then
+              $"{Format.minutes (invoiced |> List.sumBy _.Minutes)} of time is invoiced in Summa; changing it needs an adjustment." ]
+        |> String.concat " "
+
+    [ flag "hasPublications" status.Known
+      text "publicationSummary" summary
+      text "publicationBatch" status.Batch
+      flag "hasPublicationBatch" (status.Batch <> "")
+      flag "hasPublicationRefused" (not status.Refused.IsEmpty)
+      items
+          "publicationRefused"
+          [ for messageId, publicationId, reason in status.Refused ->
+                [ t "id" messageId; t "publication" publicationId; t "reason" reason ] ]
+      flag "hasPublicationNotApplied" (not status.NotApplied.IsEmpty)
+      items
+          "publicationNotApplied"
+          [ for feedbackId, publicationId, reasons in status.NotApplied ->
+                [ t "id" feedbackId
+                  t "publication" (if publicationId = "" then "a message that could not be read" else publicationId)
+                  t "reasons" reasons ] ] ]
+
 let internal more (model: Model) =
     [ text "zoneId" (model.Zone |> Option.map _.Id |> Option.defaultValue "Not yet known")
       items "projects" (referenceRows model Reference.Project)
@@ -143,4 +179,5 @@ let internal more (model: Model) =
       text "newTagName" (model.NewNames.TryFind Reference.Tag |> Option.defaultValue "")
       flag "hasReferenceProblems" (model.Problems.ContainsKey ReferenceForm)
       items "referenceProblems" (problemItems model ReferenceForm)
-      yield! inboxView model ]
+      yield! inboxView model
+      yield! publicationView model ]

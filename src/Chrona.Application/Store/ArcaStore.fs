@@ -24,6 +24,7 @@ open Chrona.Application.StoreOpening
 open Chrona.Application.StoreJobs
 open Chrona.Application.StoreElsewhere
 open Chrona.Application.InboxPass
+open Chrona.Application.StorePublications
 open Chrona.Application.StoreDevice
 
 /// The Arca store over a backend. `now` is the clock; `newKey` mints the
@@ -68,6 +69,7 @@ let arca (bridge: Bridge) (backend: Backend) (now: unit -> DateTimeOffset) (newK
       ReadElsewhere = fun wanted -> if requested then serial page (readElsewhereJob page wanted)
       Rebuild = fun () -> if requested then serial page (rebuildJob page)
       ReadInboxes = fun () -> if requested then page.ReadInboxes ()
+      Publications = fun request -> if requested then serial page (publicationJob page request) else memory.Publications request
       SendNow =
         fun () ->
             if requested then

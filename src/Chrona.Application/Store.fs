@@ -114,6 +114,9 @@ type StorePort =
       Rebuild: unit -> unit
       /// Read the producers' inboxes now (WI-0038).
       ReadInboxes: unit -> unit
+      /// Hand publications to Summa or apply its feedback, as the records
+      /// hold them (WI-0089).
+      Publications: PublicationRequest -> unit
       /// Send this account's unsent changes now.
       SendNow: unit -> unit
       /// Discard this account's unsent changes from this device.
@@ -151,6 +154,7 @@ let inMemory (bridge: Bridge) : StorePort =
       ReadElsewhere = fun _ -> ()
       Rebuild = fun () -> ()
       ReadInboxes = fun () -> ()
+      Publications = fun _ -> bridge.Start(async { return [ Update.PublicationAnswered(Error "This deployment stores nothing, so there are no publications.") ] })
       SendNow = fun () -> ()
       Discard = fun () -> bridge.Start(async { return [ Update.UnsentDiscarded 0 ] })
       TakeOver = fun () -> ()

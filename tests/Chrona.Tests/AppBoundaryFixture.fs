@@ -56,6 +56,7 @@ let envWith (answer: StoreRequest -> StoreOutcome) =
               ReadOthers = fun _ -> ()
               ReadElsewhere = fun _ -> ()
               ReadInboxes = fun () -> ()
+              Publications = fun _ -> ()
               SendNow = fun () -> ()
               Discard = fun () -> ()
               TakeOver = fun () -> ()

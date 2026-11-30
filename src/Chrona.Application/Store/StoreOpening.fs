@@ -202,6 +202,9 @@ let openFresh (page: Page) (config: Deployment.DeploymentConfig) (session: Sessi
                                 match! load page connection folder session.ActorId months Set.empty Map.empty with
                                 | Error reason -> return Error reason
                                 | Ok(token, stored, read, histories) ->
+                                  match! readOutbox page.Bridge (pinnedFor connection token) folder with
+                                  | Error reason -> return Error reason
+                                  | Ok publications ->
                                     let state =
                                         { Session = session
                                           Folder = folder
@@ -220,7 +223,8 @@ let openFresh (page: Page) (config: Deployment.DeploymentConfig) (session: Sessi
                                           Holder = HeldHere
                                           Note = None
                                           Notice = None
-                                          Index = { Index = None; Revision = None; Note = None } }
+                                          Index = { Index = None; Revision = None; Note = None }
+                                          Publications = Some publications }
 
                                     // A new organization's activity index starts empty.
                                     // The index at the state load read (WI-0081).
@@ -378,7 +382,8 @@ let openCached (page: Page) (config: Deployment.DeploymentConfig) (session: Sess
                           Holder = HeldHere
                           Note = None
                           Notice = None
-                          Index = indexed }
+                          Index = indexed
+                          Publications = None }
 
                     // Only an organization this person already works in
                     // opens from the cache: setting one up, or confirming

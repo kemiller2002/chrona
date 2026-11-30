@@ -145,6 +145,8 @@ type Model =
       Candidates: Observations.Candidate list
       /// Where reading producers' inboxes stands.
       Inbox: InboxStatus
+      /// What Chrona holds of its publications to Summa (WI-0089).
+      Publications: PublicationStatus
       /// The candidate on screen as the person classifies it to accept it:
       /// opened from what the observation proposes when its page is entered.
       CandidateDraft: ClassificationDraft
@@ -244,6 +246,7 @@ let initial (session: Session) (store: StoreKind) (now: DateTimeOffset) =
       ReopenReason = ""
       Candidates = []
       Inbox = idleInbox
+      Publications = idlePublications
       CandidateDraft = emptyClassification
       CandidateDraftFor = ""
       CandidateReason = ""

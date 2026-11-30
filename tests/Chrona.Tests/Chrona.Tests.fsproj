@@ -76,6 +76,7 @@
     <Compile Include="SummaTransportFixture.fs" />
     <Compile Include="SummaTransportTests.fs" />
     <Compile Include="SummaStorageTests.fs" />
+    <Compile Include="StorePublicationTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

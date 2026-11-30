@@ -19,6 +19,7 @@
     <Compile Include="Store.fs" />
     <Compile Include="Store/StoreGitHub.fs" />
     <Compile Include="Store/StoreState.fs" />
+    <Compile Include="Store/StorePublicationStatus.fs" />
     <Compile Include="Store/StoreUnsentQueue.fs" />
     <Compile Include="Store/StoreIndex.fs" />
     <Compile Include="Store/StorePage.fs" />
@@ -30,6 +31,7 @@
     <Compile Include="Store/StoreElsewhere.fs" />
     <Compile Include="Store/InboxReading.fs" />
     <Compile Include="Store/InboxPass.fs" />
+    <Compile Include="Store/StorePublications.fs" />
     <Compile Include="Store/StoreDevice.fs" />
     <Compile Include="Store/ArcaStore.fs" />
     <Compile Include="AppState.fs" />
@@ -65,6 +67,7 @@
   <ItemGroup>
     <ProjectReference Include="../Chrona.Engine/Chrona.Engine.fsproj" />
     <ProjectReference Include="../Chrona.Integration/Chrona.Integration.fsproj" />
+    <ProjectReference Include="../Chrona.Summa/Chrona.Summa.fsproj" />
   </ItemGroup>
 
 </Project>

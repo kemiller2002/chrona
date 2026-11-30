@@ -1255,6 +1255,20 @@ textarea.chrona-export {
   margin: 0;
 }
 
+/* The batch Summa's import reads: one message per line, wrapped, never a
+   sideways scroll of the page (WI-0089). */
+.chrona-batch {
+  margin: 0;
+  padding: 0.75rem;
+  max-block-size: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  font-family: var(--forma-primitive-font-family-mono);
+  border: 1px solid var(--forma-color-border-subtle);
+}
+
 .chrona-conflicts__code {
   color: var(--forma-color-text-secondary);
   font-size: 0.8rem;

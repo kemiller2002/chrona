@@ -123,6 +123,8 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
     | DeviceCleared(Error reason) ->
         { model with Identity = { model.Identity with DeviceClear = None; DeviceNote = Some reason } }, []
     | InboxReconciled status -> { model with Inbox = status }, []
+    | PublicationAnswered(Ok text)
+    | PublicationAnswered(Error text) -> { model with Announcement = text }, []
     | ElsewhereRead read ->
         let read = read |> List.map (fun elsewhere -> elsewhere.OrganizationId, elsewhere) |> Map.ofList
 

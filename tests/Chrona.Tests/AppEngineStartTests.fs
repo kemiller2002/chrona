@@ -196,7 +196,8 @@ let ``a page coming back restarts the timer's wake-ups from its timestamps and s
                   Periods = None
                   Reviews = []
                   Reviewing = []
-                  Candidates = [] })
+                  Candidates = []
+                  Publications = idlePublications })
             ready
 
     Assert.Equal(Some start, cached.Store.Cached)

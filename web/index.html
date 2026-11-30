@@ -1941,6 +1941,43 @@
               </template>
             </section>
             </template>
+            <!-- WI-0089: what Chrona holds for Summa (requirements 17, 34, 39):
+                 only where the publication records were read from GitHub. -->
+            <template data-if="hasPublications">
+            <section class="forma-surface chrona-card" aria-labelledby="publications-title" id="publications">
+              <h2 class="chrona-section-title" id="publications-title">Publications to Summa</h2>
+              <p class="chrona-intro">Time Chrona publishes is recorded before anything is sent. Summa reads it as a batch, and its feedback comes back the same way.</p>
+              <p class="chrona-intro" role="status" id="publication-summary" data-text="publicationSummary"></p>
+              <template data-if="hasPublicationBatch">
+                <div>
+                  <h3 class="chrona-subtitle">Batch to hand over</h3>
+                  <pre class="chrona-batch" id="publication-batch" tabindex="0" data-text="publicationBatch"></pre>
+                </div>
+              </template>
+              <template data-if="hasPublicationRefused">
+                <div>
+                  <h3 class="chrona-subtitle">Refused by Summa</h3>
+                  <p class="chrona-intro">Summa read these and will not take them as they are. They are not sent again.</p>
+                  <ul class="chrona-conflicts" id="publication-refused">
+                    <template data-each="publicationRefused" data-key="id">
+                      <li class="chrona-conflicts__item"><p><code data-text="publication"></code></p><p data-text="reason"></p></li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+              <template data-if="hasPublicationNotApplied">
+                <div>
+                  <h3 class="chrona-subtitle">Feedback not applied</h3>
+                  <p class="chrona-intro">Chrona keeps each message from Summa with why it was not applied. Nothing was changed by it.</p>
+                  <ul class="chrona-conflicts" id="publication-not-applied">
+                    <template data-each="publicationNotApplied" data-key="id">
+                      <li class="chrona-conflicts__item"><p>About <code data-text="publication"></code></p><p data-text="reasons"></p></li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+            </section>
+            </template>
           </aside>
         </div>
         <footer class="chrona-footer">Chrona preserves original records and records later changes separately.</footer>

@@ -24,12 +24,12 @@ open Chrona.Tests.StoreDeviceFixture
 open Chrona.Tests.StoreFixtures
 open Chrona.Tests.SummaTransportFixture
 
-let private config = configuration "production"
-let private folder = folderOf config
+let config = configuration "production"
+let folder = folderOf config
 
 /// An organization whose person recorded two activities, and a second device
 /// that has not opened the records yet.
-let private recorded () =
+let recorded () =
     let github = InMemoryStore()
     let first = Device(github, RepositoryVisibility.Private, "production")
     first.Open()
@@ -39,7 +39,7 @@ let private recorded () =
 
 /// What the first device recorded, approved, staged and published, as
 /// Chrona's rules make it. `revision` raises the revision the messages name.
-let private publishedFrom (device: Device) (revision: int) =
+let publishedFrom (device: Device) (revision: int) =
     let ledger = device.Model.Ledger
     let ids = ledger.Activities |> Map.toList |> List.map fst
     let first = ledger.Activities |> Map.toList |> List.head |> snd
@@ -84,7 +84,7 @@ let private commit (github: InMemoryStore) (changes: Change list) =
     | Error failure -> failwith $"%A{failure}"
 
 /// Stores the outbox and, where asked, the activities as the workflow left them.
-let private store (github: InMemoryStore) (workflow: Review.Workflow) (outbox: Outbox.Outbox) (activities: bool) =
+let store (github: InMemoryStore) (workflow: Review.Workflow) (outbox: Outbox.Outbox) (activities: bool) =
     let activityChanges =
         if not activities then
             []
@@ -100,20 +100,20 @@ let private store (github: InMemoryStore) (workflow: Review.Workflow) (outbox: O
 
     commit github (activityChanges @ (PublicationRecord.changes PublicationRecord.none outbox |> ok))
 
-let private open' (github: InMemoryStore) =
+let open' (github: InMemoryStore) =
     let device = Device(github, RepositoryVisibility.Private, "production")
     device.Open()
     device
 
-let private obligationIds (device: Device) =
+let obligationIds (device: Device) =
     match (Project.project device.Model |> Map.ofList)["obligations"] with
     | Chrona.Engine.View.Items rows ->
         rows
         |> List.choose (List.tryPick (function "id", Chrona.Engine.View.Text id -> Some id | _ -> None))
     | other -> failwith $"%A{other}"
 
-let private announced (device: Device) = device.Model.Announcement
-let private pathsUnder (github: InMemoryStore) (prefix: string) = storedPaths github |> List.filter (fun p -> p.Contains prefix)
+let announced (device: Device) = device.Model.Announcement
+let pathsUnder (github: InMemoryStore) (prefix: string) = storedPaths github |> List.filter (fun p -> p.Contains prefix)
 
 // ---- Read through the store port, validated, shown as obligations -----------------------
 

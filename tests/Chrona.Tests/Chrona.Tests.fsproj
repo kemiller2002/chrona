@@ -67,6 +67,7 @@
     <Compile Include="AppEngineRecordingTests.fs" />
     <Compile Include="AppEngineCorrectionTests.fs" />
     <Compile Include="AppEnginePeriodTests.fs" />
+    <Compile Include="AppEngineSummaTests.fs" />
     <Compile Include="AppBoundaryFixture.fs" />
     <Compile Include="AppBoundaryKernelTests.fs" />
     <Compile Include="AppBoundaryPageTests.fs" />
@@ -75,8 +76,10 @@
     <Compile Include="SummaBillingTests.fs" />
     <Compile Include="SummaTransportFixture.fs" />
     <Compile Include="SummaTransportTests.fs" />
+    <Compile Include="SummaPublishingTests.fs" />
     <Compile Include="SummaStorageTests.fs" />
     <Compile Include="StorePublicationTests.fs" />
+    <Compile Include="StoreSummaTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

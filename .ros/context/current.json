@@ -3744,7 +3744,27 @@
       "updatedAt": "2026-11-30T09:26:31.000Z",
       "telemetryExecutionIds": [
         "EXE-20261130T092632265Z-0b92064a"
-      ]
+      ],
+      "latestCheckpoint": {
+        "id": "871dd652f296fe00ed86e696",
+        "recordedAt": "2026-11-30T09:54:27.000Z",
+        "executionId": "EXE-20261130T092632265Z-0b92064a",
+        "repository": "chrona",
+        "branch": "claude/chrona-wi-0090-publish-flow",
+        "commit": "b17a9391e6d9d1709b1cbeb7d3122f5e7dfe70c1",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/chrona"
+        },
+        "remoteBranch": "claude/chrona-wi-0090-publish-flow",
+        "remoteCommit": "b17a9391e6d9d1709b1cbeb7d3122f5e7dfe70c1",
+        "summary": "Summa screen, publish/withdraw/hand-off/feedback, store, tests and docs pushed",
+        "nextAction": "Re-render visual baselines via workflow, review and merge",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      }
     }
   ]
 }

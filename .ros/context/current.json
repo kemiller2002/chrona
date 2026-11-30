@@ -4,7 +4,7 @@
   "repository": "chrona",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-13T23:27:16.701Z",
-  "updatedAt": "2026-11-30T09:54:40.000Z",
+  "updatedAt": "2026-11-30T18:51:54Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3448,10 +3448,19 @@
     {
       "id": "WI-0079",
       "type": "feature",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-10-14T00:10:19.752Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": ".echelon/state-model.json"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Chrona.Tests/StateModelTests.fs"
+        }
+      ],
+      "updatedAt": "2026-11-30T18:51:54Z",
       "telemetryExecutionIds": [
         "EXE-20261014T001020376Z-67f94813"
       ],
@@ -3474,7 +3483,8 @@
           "status": "verified",
           "mechanism": "git-remote-observation"
         }
-      }
+      },
+      "completedAt": "2026-11-30T18:51:54Z"
     },
     {
       "id": "WI-0085",

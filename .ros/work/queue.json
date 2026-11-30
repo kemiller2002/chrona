@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "repository": "chrona",
-  "nextSeq": 91,
+  "nextSeq": 92,
   "items": [
     {
       "id": "WI-0001",
@@ -2007,6 +2007,27 @@
       "attachments": [],
       "createdAt": "2026-11-30T07:45:07.906Z",
       "updatedAt": "2026-11-30T09:26:31.000Z",
+      "createdBy": "unknown",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "anthropic/claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
+    },
+    {
+      "id": "WI-0091",
+      "title": "Chrona 12e: judge a publication whose source month was not read (read the performer's months of the Summa screen's publications, so PublicationRecord.unsourced judges them), a Summa endpoint once Summa chooses one (another implementation of Transport.Endpoint; nothing recorded changes), and the real end-to-end check once Summa is deployed (Summa WI-0036); split from WI-0090 (CHX-170, CHX-340, CHX-390, CHX-450 remainders)",
+      "description": null,
+      "tags": [],
+      "priority": "medium",
+      "status": "captured",
+      "attachments": [],
+      "createdAt": "2026-11-30T09:44:18.450Z",
+      "updatedAt": "2026-11-30T09:44:18.450Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",

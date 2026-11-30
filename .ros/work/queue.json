@@ -2003,10 +2003,10 @@
       "description": null,
       "tags": [],
       "priority": "high",
-      "status": "ready",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-11-30T07:45:07.906Z",
-      "updatedAt": "2026-11-30T09:26:31.000Z",
+      "updatedAt": "2026-11-30T09:54:40.000Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",

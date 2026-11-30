@@ -1982,10 +1982,10 @@
       "description": "Split from WI-0061, which recorded publications before sending (Chrona.Summa.Outbox, chrona.publication records), applies Summa's feedback exactly once (chrona.summa-feedback receipts) and reaches Summa through a port (Chrona.Summa.Transport; first implementation the batch Summa's import reads, DF-SUMMA-2026-0039), tested against a fake Summa endpoint and Arca's in-memory provider (DF-CHRONA-2026-0008). Remaining: the engine and store use it - screens to stage and publish time, copy the hand-off batch and confirm it was handed off, paste Summa's feedback, and see refused messages, unapplied feedback, invoiced and adjustment-required time as obligations (CHX-340); the outbox read and written through the store port on GitHub in the same commit as the activities feedback changes, with PublicationRecord.unsourced run on load (CHX-390); a Summa endpoint implementation once Summa chooses one; the real end-to-end check once Summa is deployed (Summa WI-0036). Requirements 17 (CHX-170), 39 (CHX-390), 45 (CHX-450), 34 (CHX-340).",
       "tags": [],
       "priority": "high",
-      "status": "ready",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-11-29T09:03:55.746Z",
-      "updatedAt": "2026-11-30T07:33:37.000Z",
+      "updatedAt": "2026-11-30T07:55:31.000Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",

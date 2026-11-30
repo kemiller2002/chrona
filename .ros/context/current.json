@@ -4,7 +4,7 @@
   "repository": "chrona",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-13T23:27:16.701Z",
-  "updatedAt": "2026-11-30T07:33:37.000Z",
+  "updatedAt": "2026-11-30T07:55:31.000Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3697,33 +3697,43 @@
     {
       "id": "WI-0089",
       "type": "task",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-11-30T07:33:37.000Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Chrona.Application/Store/StorePublications.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Chrona.Tests/StorePublicationTests.fs"
+        }
+      ],
+      "updatedAt": "2026-11-30T07:55:31.000Z",
       "telemetryExecutionIds": [
         "EXE-20261130T073338580Z-0be1d411"
       ],
       "latestCheckpoint": {
-        "id": "249364cd0b34f2edea1a7fe5",
-        "recordedAt": "2026-11-30T07:55:19.000Z",
+        "id": "994056736d06b9f79c801c70",
+        "recordedAt": "2026-11-30T07:55:30.000Z",
         "executionId": "EXE-20261130T073338580Z-0be1d411",
         "repository": "chrona",
         "branch": "claude/chrona-wi-0089-outbox-wiring",
-        "commit": "09bd24edcd461e1f83d70b80334a778523895189",
+        "commit": "152ef318e0c8d845d534573c26b54e8d4d78f6b7",
         "remote": {
           "name": "origin",
           "url": "https://github.com/kemiller2002/chrona"
         },
         "remoteBranch": "claude/chrona-wi-0089-outbox-wiring",
-        "remoteCommit": "09bd24edcd461e1f83d70b80334a778523895189",
-        "summary": "Outbox read/written through the store port, obligations and More view, tests, docs; remainder WI-0090",
+        "remoteCommit": "152ef318e0c8d845d534573c26b54e8d4d78f6b7",
+        "summary": "ready to complete",
         "nextAction": "Dispatcher review and merge",
         "verification": {
           "status": "verified",
           "mechanism": "git-remote-observation"
         }
-      }
+      },
+      "completedAt": "2026-11-30T07:55:31.000Z"
     }
   ]
 }

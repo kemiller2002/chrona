@@ -84,10 +84,7 @@ let private approval (config: Review.ReviewConfig) (workflow: Review.Workflow) (
     if not config.ApprovalRequired then
         Ok ApprovalNotRequired
     else
-        workflow.Approvals
-        |> List.filter (fun found -> List.contains (activity.ActivityId, activity.Revision) found.Covered)
-        |> List.sortByDescending _.At
-        |> List.tryHead
+        Review.coveringApproval workflow activity
         |> function
             | Some found -> Ok(ApprovedBy(found.Approver, found.At))
             | None -> Error [ NotApproved activity.ActivityId ]

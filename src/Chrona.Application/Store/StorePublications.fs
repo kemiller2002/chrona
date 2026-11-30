@@ -36,6 +36,8 @@ open Chrona.Application.StorePublicationStatus
 
 let private failed (reason: string) = [ Update.PublicationAnswered(Error reason) ]
 
+let private plural (count: int) (one: string) (many: string) = if count = 1 then $"1 {one}" else $"{count} {many}"
+
 /// The publication a piece of feedback names, when it can be read.
 let private publicationOf (text: string) =
     match Codec.decodeFeedback text with
@@ -58,9 +60,34 @@ let private unread (state: Opened) (loaded: PublicationRecord.Loaded) (texts: st
         else
             not (state.Others.Contains(actor, month)))
 
+/// Why activities were refused, in words, with the stable codes.
+let private refusedBecause (what: string) (refusals: Publishing.Refusal list) =
+    let each =
+        refusals
+        |> List.map (fun refusal -> $"{refusal.ActivityId} ({describeAll refusal.Diagnostics})")
+        |> String.concat ", "
+
+    $"{what}: {each}. Nothing changed."
+
 /// What a request does to the outbox and the workflow restored from it.
-let private decide (context: Ledger.CommandContext) (organizationId: string) (request: PublicationRequest) (workflow: Review.Workflow, outbox: Outbox.Outbox) =
+let private decide
+    (config: Review.ReviewConfig)
+    (context: Ledger.CommandContext)
+    (organizationId: string)
+    (request: PublicationRequest)
+    (workflow: Review.Workflow, outbox: Outbox.Outbox)
+    =
     match request with
+    | PublishApproved ids ->
+        match Publishing.publishApproved config [ Billing.legacyDefault organizationId ] context ids (workflow, outbox) with
+        | Error refusals -> Error(refusedBecause "These cannot be published" refusals)
+        | Ok(next, recorded, entries) ->
+            Ok(next, recorded, plural entries.Length "activity" "activities" + " published, recorded for Summa. Hand the batch over next.")
+    | WithdrawPublications ids ->
+        match Publishing.withdrawAll context ids (workflow, outbox) with
+        | Error refusals -> Error(refusedBecause "These cannot be withdrawn" refusals)
+        | Ok(recorded, entries) ->
+            Ok(workflow, recorded, plural entries.Length "withdrawal" "withdrawals" + " recorded for Summa. Hand the batch over next.")
     | HandedOff ids ->
         let due = Outbox.due outbox |> List.map _.MessageId |> Set.ofList
         let handed = ids |> List.filter due.Contains
@@ -107,7 +134,9 @@ let publicationJob (page: Page) (request: PublicationRequest) () =
                             let own = wanted |> List.filter (fun (actor, _) -> actor = opened.Session.ActorId) |> List.map (fun (_, month) -> firstOf month)
                             let others = wanted |> List.filter (fun (actor, _) -> actor <> opened.Session.ActorId)
                             return! refreshWith page opened own (opened.Others + Set.ofList others)
-                    | HandedOff _ -> return Ok opened
+                    | HandedOff _
+                    | PublishApproved _
+                    | WithdrawPublications _ -> return Ok opened
                 }
 
             match current with
@@ -126,9 +155,23 @@ let publicationJob (page: Page) (request: PublicationRequest) () =
                           CorrelationId = None }
 
                     let ledger = Persistence.ledgerOf state.Stored.Activities
-                    let workflow = Outbox.restore loaded.Outbox (Review.start ledger)
+                    // Approval comes from the stored period reviews, never from
+                    // an activity's own status alone.
+                    let workflow = Outbox.restore loaded.Outbox (PeriodReview.workflowWithApprovals ledger (Stored.reviews state.Stored))
 
-                    match decide context state.Organization.Id request (workflow, loaded.Outbox) with
+                    let config: Review.ReviewConfig =
+                        { ApprovalRequired = state.Stored.Periods |> Option.exists _.Periods.Config.ApprovalRequired }
+
+                    let allowed =
+                        match request with
+                        | PublishApproved _
+                        | WithdrawPublications _ ->
+                            Access.authorize (Stored.roster state.Organization.Id state.Stored) state.Organization.Id state.Session.ActorId Access.PublishBillableTime
+                            |> Result.mapError (fun refusal -> $"You may not publish or withdraw time here ({code refusal}). Nothing changed.")
+                        | HandedOff _
+                        | FeedbackPasted _ -> Ok()
+
+                    match allowed |> Result.bind (fun () -> decide config context state.Organization.Id request (workflow, loaded.Outbox)) with
                     | Error reason -> return failed reason
                     | Ok(next, outbox, said) ->
                         let changedActivities =

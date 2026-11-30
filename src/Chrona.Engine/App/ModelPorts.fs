@@ -242,7 +242,9 @@ type PublicationStatus =
       /// Feedback from Summa that Chrona did not apply, kept with why:
       /// feedback id, the publication it names (if it could be read) and the
       /// stable diagnostic codes.
-      NotApplied: (string * string * string) list }
+      NotApplied: (string * string * string) list
+      /// The activities whose withdrawal is already recorded (WI-0090).
+      Withdrawing: string list }
 
 let idlePublications =
     { Known = false
@@ -250,7 +252,8 @@ let idlePublications =
       Batch = ""
       Delivered = 0
       Refused = []
-      NotApplied = [] }
+      NotApplied = []
+      Withdrawing = [] }
 
 /// What the engine asks the store to do with the stored publications. The
 /// store applies Chrona's rules to what it holds and answers with
@@ -261,6 +264,12 @@ type PublicationRequest =
     | HandedOff of messageIds: string list
     /// The person pasted Summa's feedback: one message per line.
     | FeedbackPasted of text: string
+    /// The person publishes these activities' approved time: staged,
+    /// published and recorded for Summa in one step, or none of it (WI-0090).
+    | PublishApproved of activityIds: string list
+    /// The person withdraws the publications of these corrected activities:
+    /// the withdrawal is recorded for Summa, once (WI-0090).
+    | WithdrawPublications of activityIds: string list
 
 /// Another of the deployment's organizations, read for a report across
 /// organizations (WI-0075): what this person may see of its time.

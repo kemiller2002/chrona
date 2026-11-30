@@ -123,8 +123,7 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
     | DeviceCleared(Error reason) ->
         { model with Identity = { model.Identity with DeviceClear = None; DeviceNote = Some reason } }, []
     | InboxReconciled status -> { model with Inbox = status }, []
-    | PublicationAnswered(Ok text)
-    | PublicationAnswered(Error text) -> { model with Announcement = text }, []
+    | PublicationAnswered result -> UpdateSumma.answered result model, []
     | ElsewhereRead read ->
         let read = read |> List.map (fun elsewhere -> elsewhere.OrganizationId, elsewhere) |> Map.ofList
 
@@ -190,6 +189,14 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
         let text = "This browser did not allow copying. Select the text and copy it yourself."
         { model with CopyStatus = text; Announcement = text }, []
     // Copied: the link is on the clipboard, so it is not shown to select.
+    | Copied(BatchCopy, true) ->
+        { model with
+            Summa = { model.Summa with Answer = "Copied. Give it to Summa's import, then confirm it was handed over."; Refused = false }
+            Announcement = "Batch copied to the clipboard." },
+        []
+    | Copied(BatchCopy, false) ->
+        let text = "This browser did not allow copying. Select the batch and copy it yourself."
+        { model with Summa = { model.Summa with Answer = text; Refused = true }; Announcement = text }, []
     | Copied(LinkCopy, true) -> { model with LinkStatus = "Link copied."; LinkText = ""; Announcement = "Link to this view copied." }, []
     | Copied(LinkCopy, false) ->
         let text = "This browser did not allow copying. Select the link below and copy it yourself."

@@ -22,6 +22,7 @@ open Chrona.Engine.App.ProjectTrack
 open Chrona.Engine.App.ProjectMore
 open Chrona.Engine.App.ProjectConflicts
 open Chrona.Engine.App.ProjectCandidates
+open Chrona.Engine.App.ProjectSumma
 open Chrona.Engine.App.ProjectObligations
 open Chrona.Engine.App.ProjectDetail
 open Chrona.Engine.App.ProjectReview
@@ -62,6 +63,7 @@ let project (model: Model) : View =
       yield! projectView model
       yield! candidatesView model
       yield! candidateView model
+      yield! summaView model
       items "navigation" (navigation model)
       text "announcement" model.Announcement
       yield! identityView model

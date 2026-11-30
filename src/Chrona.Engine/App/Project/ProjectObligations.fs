@@ -38,6 +38,7 @@ let internal actionLabel =
     | "goToday" -> "See the period"
     | "approve" -> "Review it"
     | "candidates" -> "Decide them"
+    | "summa" -> "Open Summa"
     | _ -> "See details"
 
 /// Time Summa asked to have corrected, and what Chrona holds for Summa that
@@ -54,8 +55,8 @@ let internal summaObligations (model: Model) =
               "summa-adjustment",
               $"{Format.minutes (adjust |> List.sumBy _.Minutes)} of published time needs an adjustment",
               plural adjust.Length "activity was" "activities were"
-              + " published or invoiced, then changed, or Summa asked for a correction. Correct the time, then publish it again.",
-              "goToday"
+              + " published or invoiced, then changed, or Summa asked for a correction. Correct the time, then publish it again, or withdraw it.",
+              "summa"
 
       match publications.Refused with
       | [] -> ()
@@ -63,8 +64,8 @@ let internal summaObligations (model: Model) =
           yield
               "summa-refused",
               plural refused.Length "message was" "messages were" + " refused by Summa",
-              "Summa read them and will not take them as they are. They are not sent again. See them under More.",
-              "goMore"
+              "Summa read them and will not take them as they are. They are not sent again.",
+              "summa"
 
       match publications.NotApplied with
       | [] -> ()
@@ -72,8 +73,8 @@ let internal summaObligations (model: Model) =
           yield
               "summa-feedback",
               plural unapplied.Length "message from Summa was" "messages from Summa were" + " not applied",
-              "Each is kept with why it was not applied. See them under More.",
-              "goMore"
+              "Each is kept with why it was not applied.",
+              "summa"
 
       match publications.Awaiting with
       | [] -> ()
@@ -81,8 +82,8 @@ let internal summaObligations (model: Model) =
           yield
               "summa-handoff",
               plural waiting.Length "publication message waits" "publication messages wait" + " to be handed to Summa",
-              "Copy the batch and give it to Summa's import, then confirm it was handed over. See it under More.",
-              "goMore" ]
+              "Copy the batch and give it to Summa's import, then confirm it was handed over.",
+              "summa" ]
 
 /// Unresolved work, as one projection rather than scattered warnings.
 let internal obligations (model: Model) =

@@ -19,6 +19,7 @@ open Chrona.Engine.App.UpdatePeriods
 open Chrona.Engine.App.UpdateCandidates
 open Chrona.Engine.App.UpdateMembers
 open Chrona.Engine.App.UpdateResolving
+open Chrona.Engine.App.UpdateSumma
 
 let internal month (offset: int) (model: Model) =
     let first = (selectedMonth model).AddMonths offset
@@ -65,6 +66,10 @@ let requirement (name: string) (key: string option) : (Access.Capability * Form)
     | "rejectCandidate" -> Some(Access.RecordOwnTime, CandidateForm)
     | "copyExport"
     | "printReport" -> Some(Access.ExportTime, ExportForm)
+    | "publishApproved"
+    | "withdrawPublication"
+    | "handedOverConfirmed"
+    | "applyFeedback" -> Some(Access.PublishBillableTime, SummaForm)
     | "acceptOutsideEdit" -> Some(Access.AmendOwnTime, OutsideEditForm)
     | "rebuildIndex" -> Some(Access.ManageOrganizationSettings, IndexForm)
     | _ -> None
@@ -232,6 +237,7 @@ let internal onEvent (ctx: Ctx) (name: string) (key: string option) (value: stri
         | [| "period"; _ |] -> navigate Places.ThisPeriod model
         | [| "candidates"; _ |] -> navigate (Places.Candidates Places.awaitingCandidates) model
         | [| "inbox"; _ |] -> navigate (Places.Settings(Some Places.Inboxes)) model
+        | [| "summa"; _ |] -> navigate Places.Summa model
         | [| "approval"; submissionId |] ->
             match PeriodReview.awaitingApproval model.PeriodConfig.ApprovalRequired model.Reviews |> List.tryFind (fun s -> s.SubmissionId = submissionId) with
             | Some submission -> navigate (Places.Period submission.Period.Start) model
@@ -270,6 +276,7 @@ let internal onEvent (ctx: Ctx) (name: string) (key: string option) (value: stri
         | Durable _ -> { model with Inbox = { model.Inbox with Running = true } }, [ ReadInboxes ]
         | InMemory -> model, []
     | "reopenPeriod" -> reopenPeriod ctx model
+    | name when isSummaEvent name -> onSumma name key value model
     | "reviewNote" -> { model with ReviewNotes = model.ReviewNotes.Add(defaultArg key "", value) }, []
     | "approveSubmission" -> decideSubmission ctx true (defaultArg key "") model
     | "rejectSubmission" -> decideSubmission ctx false (defaultArg key "") model

@@ -51,6 +51,13 @@ let statusOf (state: Opened) : PublicationStatus =
                 | Outbox.Delivered _ -> true
                 | _ -> false)
             |> Map.count
+          Withdrawing =
+            outbox.Entries
+            |> Map.toList
+            |> List.map snd
+            |> List.filter (fun entry -> entry.Kind = Outbox.Withdraw)
+            |> List.map _.ActivityId
+            |> List.sort
           Refused = Outbox.refused outbox |> List.map (fun entry -> entry.MessageId, entry.PublicationId, reasonOf entry.Delivery)
           NotApplied =
             Outbox.notApplied outbox

@@ -228,10 +228,16 @@ for the diagnosis, the evidence, and one unexercised watch item.
   over; More shows the batch and the reasons (`#publications`, read-only).
   `PublicationRecord.unsourced` runs for messages whose performer's month was
   read (`StorePublicationStatus.problems`). Tested in `StorePublicationTests`.
-  The screens that stage and publish, copy and confirm the batch and paste
-  feedback, withdrawal, an endpoint and the real check are WI-0090; an
-  engine event for each is all they need, since the effect and the answer
-  exist.
+  WI-0090 added the Summa screen (`#/summa`; `UpdateSumma`, `ProjectSumma`,
+  `Chrona.Summa.Publishing`): `PublishApproved` stages and publishes the
+  approved time offered (approval from `PeriodReview.workflowWithApprovals`,
+  the stored steps), `WithdrawPublications` records a withdrawal of a
+  corrected publication once, `HandedOff` is asked only after the
+  confirmation, `FeedbackPasted` keeps what it cannot apply. Each is one
+  commit (`StorePublications`) and needs `PublishBillableTime`. Judging
+  publications whose month was not read, an endpoint and the real check are
+  WI-0091. Every Summa obligation opens the Summa screen (WI-0089's
+  obligation buttons had no handler for their ids until WI-0090).
 - The device's timer (WI-0055): the active or stopped timer is kept in this
   browser per account (`TimerRecord`), recovered explicitly at startup, and
   keeps working when the records cannot be opened; a timer overlapping time
@@ -291,7 +297,7 @@ for the diagnosis, the evidence, and one unexercised watch item.
   every address names the one worked in (`?org=`), and a link into another
   switches to it; candidate review comes with WI-0038.
 - Not built: the iPhone VoiceOver pass (WI-0068),
-  the Summa publication screens (WI-0090), submission and approval screens (need actors and
+  the Summa endpoint and real check (WI-0091), submission and approval screens (need actors and
   authorization, WI-0030 after Fides), and reports over stored data across
   people and organizations (WI-0039).
 - The legacy `time-tracking-application` is reconstructed, not migrated
@@ -302,7 +308,7 @@ for the diagnosis, the evidence, and one unexercised watch item.
 
 ## Next action (time domain)
 
-The iPhone VoiceOver pass, by a person (WI-0068); the Summa publication screens - stage and publish, hand over, paste feedback, withdraw - and a Summa endpoint once Summa chooses one (WI-0090);
+The iPhone VoiceOver pass, by a person (WI-0068); judging publications whose source month was not read, a Summa endpoint once Summa chooses one, and the real end-to-end check once Summa is deployed (WI-0091);
 the real sign-in and storage check once a deployment exists (WI-0052).
 
 ## Unresolved questions

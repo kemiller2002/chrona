@@ -30,7 +30,7 @@ async function seeded(page) {
 
 // ---- ULI-A10 inventory: every enabled action shown is declared -------------
 
-const EMPTY_ROUTES = ["#/", "#/week", "#/month", "#/periods", "#/projects", "#/track", "#/review", "#/reports", "#/candidates", "#/more", "#/nowhere"];
+const EMPTY_ROUTES = ["#/", "#/week", "#/month", "#/periods", "#/projects", "#/track", "#/review", "#/reports", "#/candidates", "#/summa", "#/more", "#/nowhere"];
 
 async function undeclared(page) {
   const controls = await inventoryActions(page);

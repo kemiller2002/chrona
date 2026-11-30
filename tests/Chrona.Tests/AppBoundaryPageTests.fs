@@ -287,11 +287,51 @@ let private richViews () =
                       Batch = "{}"
                       Delivered = 1
                       Refused = [ "pub-org_acme-A2-r1", "pub-org_acme-A2-r1", "the project is closed in Summa" ]
-                      NotApplied = [ "fb-1", "pub-org_acme-X9-r1", "CHRONA.PUBLICATION.UNKNOWN" ] } }
+                      NotApplied = [ "fb-1", "pub-org_acme-X9-r1", "CHRONA.PUBLICATION.UNKNOWN" ]
+                      Withdrawing = [] } }
 
         view (send { state with Model = Some published } (locationChanged "#/today/2026-10-08"))
 
-    [ activity; review; month; today; project; view restricted; view troubled; view administering; reviewing; publishing ] @ observing
+    // The Summa screen (WI-0090): approved time to publish, time not approved
+    // yet, a publication to withdraw, the batch to confirm, feedback pasted
+    // and a refusal shown where it was made.
+    let summa =
+        let model = state.Model.Value
+        let config = { model.PeriodConfig with ApprovalRequired = true }
+        let approved = model.Ledger.Activities[third]
+        let removed = { approved with ActivityId = "ACT-removed"; Record = Chrona.Domain.Activity.Voided "Entered twice"; Publication = Chrona.Domain.Activity.AdjustmentRequired }
+
+        let approval: Chrona.Domain.PeriodReview.PeriodReview =
+            { Kind = Chrona.Domain.PeriodReview.Approval
+              ActorId = approved.ActorId
+              Period = Chrona.Domain.Periods.containing config approved.Occurrence.LocalDate
+              SubmissionId = "SUB-1"
+              By = "github:42"
+              At = model.Now
+              Covered = [ approved.ActivityId, approved.Revision ]
+              Note = None }
+
+        let ready =
+            { model with
+                PeriodConfig = config
+                Reviews = [ approval ]
+                Ledger = { model.Ledger with Activities = model.Ledger.Activities.Add(approved.ActivityId, { approved with Review = Chrona.Domain.Activity.Approved }).Add(removed.ActivityId, removed) }
+                Publications =
+                    { Known = true
+                      Awaiting = [ "pub-1" ]
+                      Batch = "{}"
+                      Delivered = 0
+                      Refused = [ "pub-2", "pub-2", "the project is closed in Summa" ]
+                      NotApplied = [ "fb-1", "pub-org_acme-X9-r1", "CHRONA.PUBLICATION.UNKNOWN" ]
+                      Withdrawing = [] }
+                Summa = { ConfirmingHandoff = true; Feedback = "{}"; Applying = false; Answer = "Nothing changed."; Refused = true }
+                Problems = model.Problems.Add(SummaForm, [ Chrona.Domain.Diagnostics.UnauthorizedCapability "PublishBillableTime" ]) }
+
+        [ view (send { state with Model = Some ready } (locationChanged "#/summa"))
+          view (send { state with Model = Some { ready with Summa = { ready.Summa with Refused = false; ConfirmingHandoff = false } } } (locationChanged "#/summa"))
+          view (send state (locationChanged "#/summa")) ]
+
+    [ activity; review; month; today; project; view restricted; view troubled; view administering; reviewing; publishing ] @ summa @ observing
 
 [<Fact>]
 let ``the application page binds only what its engine projects and sends only what it handles`` () =

@@ -31,6 +31,8 @@ type CopyPurpose =
     | ExportCopy
     /// A link to the current view (CHX-460).
     | LinkCopy
+    /// The batch of messages for Summa (WI-0090).
+    | BatchCopy
 
 type Msg =
     /// The page started: its own address, the fragment it was opened at, and
@@ -231,4 +233,5 @@ let eventNames =
       "acceptCandidate"; "rejectCandidate"; "readInboxes"
       "reportFrom"; "reportTo"; "reportProject"; "reportActivityType"; "reportTag"; "reportMethod"; "reportBillability"; "reportText"
       "reportIncludeRemoved"; "reportPeople"; "reportPerson"; "reportOrganizations"; "reportGrouping"; "reportFormat"; "copyExport"; "printReport"; "reportMonth"; "goReports"
+      "publishApproved"; "withdrawPublication"; "copyBatch"; "handedOver"; "handedOverCancel"; "handedOverConfirmed"; "summaFeedback"; "applyFeedback"
       "copyLink"; "skipToContent"; "dayProject"; "previousWeek"; "nextWeek"; "weekProject"; "previousPeriod"; "nextPeriod" ]

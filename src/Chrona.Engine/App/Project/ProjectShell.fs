@@ -45,6 +45,7 @@ let internal sectionOf (place: Places.Place) =
     | Places.Reports _ -> "month"
     | Places.Projects
     | Places.Project _
+    | Places.Summa
     | Places.Settings _ -> "more"
     | Places.SignIn _ -> ""
 

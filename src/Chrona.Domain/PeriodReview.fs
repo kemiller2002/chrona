@@ -157,6 +157,27 @@ let submittable (actorId: string) (period: Period) (activities: Activity list) =
 let workflowOf (ledger: Ledger.Ledger) (reviews: PeriodReview list) =
     { Review.start ledger with Submissions = submissions reviews }
 
+/// The approvals the stored review steps record, oldest first: the exact
+/// activity revisions each covered, which is what publication checks
+/// (`Billing.billableTime`). An approval is a stored step, never inferred
+/// from an activity's own review status.
+let approvalsOf (reviews: PeriodReview list) : Review.Approval list =
+    reviews
+    |> List.filter (fun review -> review.Kind = Approval)
+    |> List.sortBy _.At
+    |> List.map (fun review ->
+        { SubmissionId = review.SubmissionId
+          Approver = review.By
+          At = review.At
+          Period = review.Period.Start, review.Period.Finish
+          Covered = review.Covered
+          Note = review.Note })
+
+/// The review workflow over the ledger, with the stored submissions and
+/// approvals: what publishing time is decided on.
+let workflowWithApprovals (ledger: Ledger.Ledger) (reviews: PeriodReview list) =
+    { workflowOf ledger reviews with Approvals = approvalsOf reviews }
+
 /// Submits a person's period (14): every activity of theirs in it, at its
 /// exact revision. Refused while the period is held, or when there is
 /// nothing in it to submit.

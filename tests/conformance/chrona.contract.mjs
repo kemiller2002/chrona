@@ -25,6 +25,7 @@ const SPEC = {
   github: "tests/browser/app-github.spec.js",
   githubOffline: "tests/browser/app-github-offline.spec.js",
   signIn: "tests/browser/app-sign-in.spec.js",
+  summa: "tests/browser/app-summa.spec.js",
   a11y: "tests/browser/app-accessibility.spec.js",
   reliability: "tests/browser/app-reliability.spec.js",
   slice: "tests/browser/kernel-slice.spec.js"
@@ -298,6 +299,8 @@ export const SURFACES = [
         { owner: "engine: admitMember", state: "GitHub, administrator", verify: existing(SPEC.github, "a member submits their period, the administrator approves it, and the member's period is closed") }),
       action("more.rebuild-index", "button", "Rebuild from the records", "Rebuild the activity index", "The index is rebuilt and reported", { owner: "engine: rebuildIndex", state: "GitHub, administrator", verify: null }),
       action("more.inbox-candidates", "link", "See the candidates", "Open the candidates", "Address becomes #/candidates", { owner: "route table", state: "GitHub, inboxes", verify: null }),
+      action("more.open-summa", "link", "Publish time, hand over the batch and paste Summa's feedback", "Open the Summa screen", "Address becomes #/summa",
+        { owner: "route table", state: "GitHub, publication records read", verify: existing(SPEC.summa, "time is published, copied, handed over and answered by keyboard alone") }),
       action("more.read-inboxes", "button", "Read the inboxes now", "Read producers' inboxes", "New observations become candidates",
         { owner: "engine: readInboxes", state: "GitHub, inboxes", verify: existing(SPEC.github, "an observation a producer files becomes a candidate, and accepting it makes it the person's time") })
     ],
@@ -307,6 +310,30 @@ export const SURFACES = [
       { id: "more-add-type", relation: "bottom-edge", targets: [{ role: "textbox", name: "New activity type" }, { role: "button", name: "Add activity type" }], rationale: "As above." },
       { id: "more-add-tag", relation: "bottom-edge", targets: [{ role: "textbox", name: "New tag" }, { role: "button", name: "Add tag" }], rationale: "As above." }
     ]
+  },
+  {
+    id: "app-summa",
+    path: "web/index.html#/summa",
+    kind: "product",
+    routes: ["#/summa"],
+    actions: [
+      action("summa.publish", "button", "Publish N activities", "Publish the approved time, recording it for Summa", "The time is published and the batch to hand over shows",
+        { owner: "engine: publishApproved", state: "GitHub, approved time", pattern: /^Publish \d+ activit(y|ies)$/, verify: existing(SPEC.summa, "time is published, copied, handed over and answered by keyboard alone") }),
+      action("summa.withdraw", "button", "Withdraw this publication", "Record the withdrawal of corrected, published time", "The withdrawal is recorded once and joins the batch",
+        { owner: "engine: withdrawPublication", state: "GitHub, corrected published time", verify: null }),
+      action("summa.activity", "link", "Activity title", "Open an activity", "Address becomes #/entries/{id}", { owner: "route table", state: "GitHub, approved time", pattern: /^Summa work$/, verify: null }),
+      action("summa.copy-batch", "button", "Copy the batch", "Copy the messages for Summa's import", "\"Copied.\" is said and the clipboard holds the batch",
+        { owner: "engine: copyBatch", state: "GitHub, a batch waits", verify: existing(SPEC.summa, "time is published, copied, handed over and answered by keyboard alone") }),
+      action("summa.handed-over", "button", "I handed it to Summa", "Begin confirming the batch was handed over", "A confirmation is asked and focus moves to it",
+        { owner: "engine: handedOver", state: "GitHub, a batch waits", verify: existing(SPEC.summa, "time is published, copied, handed over and answered by keyboard alone") }),
+      action("summa.handed-over-confirm", "button", "Yes, mark it handed over", "Mark the batch as handed over", "The messages are recorded as delivered, once",
+        { owner: "engine: handedOverConfirmed", state: "GitHub, confirming", verify: existing(SPEC.summa, "time is published, copied, handed over and answered by keyboard alone") }),
+      action("summa.handed-over-cancel", "button", "Not yet", "Decline the confirmation", "Nothing is marked; focus returns to Copy the batch",
+        { owner: "engine: handedOverCancel", state: "GitHub, confirming", verify: existing(SPEC.summa, "time is published, copied, handed over and answered by keyboard alone") }),
+      action("summa.apply-feedback", "button", "Apply the feedback", "Apply Summa's pasted feedback, once", "What was applied and what was kept is said; kept messages are listed with why",
+        { owner: "engine: applyFeedback", state: "GitHub, publication records read", verify: existing(SPEC.summa, "feedback that is malformed, for another organization or unknown is kept and applied to nothing") })
+    ],
+    groups: []
   },
   {
     id: "app-not-found",

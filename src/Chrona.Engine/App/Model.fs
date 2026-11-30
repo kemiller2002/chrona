@@ -60,6 +60,9 @@ type Form =
     | IndexForm
     /// Accepting or rejecting an observation's candidate (WI-0038).
     | CandidateForm
+    /// Publishing time to Summa, handing it over and applying feedback
+    /// (WI-0090).
+    | SummaForm
 
 /// Unsent changes from an earlier version, naming no one: what the person
 /// chose to do with them.
@@ -147,6 +150,8 @@ type Model =
       Inbox: InboxStatus
       /// What Chrona holds of its publications to Summa (WI-0089).
       Publications: PublicationStatus
+      /// The Summa screen's drafts (WI-0090).
+      Summa: SummaDraft
       /// The candidate on screen as the person classifies it to accept it:
       /// opened from what the observation proposes when its page is entered.
       CandidateDraft: ClassificationDraft
@@ -247,6 +252,7 @@ let initial (session: Session) (store: StoreKind) (now: DateTimeOffset) =
       Candidates = []
       Inbox = idleInbox
       Publications = idlePublications
+      Summa = emptySumma
       CandidateDraft = emptyClassification
       CandidateDraftFor = ""
       CandidateReason = ""

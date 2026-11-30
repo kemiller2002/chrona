@@ -52,6 +52,7 @@ let private placeTarget (place: Place) : Target =
               "format", Some(Value.Text query.Format) ]
     | Candidates query -> target Names.Candidates [] [ "status", Some(Value.Text query.Status); "source", text query.Source ]
     | Candidate id -> target Names.Candidate [ "id", Value.Text id ] []
+    | Summa -> target Names.Summa [] []
     | Settings None -> target Names.Settings [] []
     | Settings(Some People) -> target Names.People [] []
     | Settings(Some ActivityIndex) -> target Names.ActivityIndex [] []
@@ -138,6 +139,7 @@ let private placeOf (matched: Match) : Result<Place, string> =
                   Source = textOf query "source" }
         )
     | Names.Candidate -> textOf path "id" |> required "id" |> Result.map Candidate
+    | Names.Summa -> Ok Summa
     | Names.Settings -> Ok(Settings None)
     | Names.People -> Ok(Settings(Some People))
     | Names.ActivityIndex -> Ok(Settings(Some ActivityIndex))

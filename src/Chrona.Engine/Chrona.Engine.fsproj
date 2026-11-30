@@ -24,6 +24,7 @@
     <Compile Include="App/Update/UpdatePlaces.fs" />
     <Compile Include="App/Update/UpdatePeriods.fs" />
     <Compile Include="App/Update/UpdateCandidates.fs" />
+    <Compile Include="App/Update/UpdateSumma.fs" />
     <Compile Include="App/Update/UpdateMembers.fs" />
     <Compile Include="App/Update/UpdateResolving.fs" />
     <Compile Include="App/Update/UpdateEvents.fs" />
@@ -39,6 +40,7 @@
     <Compile Include="App/Project/ProjectMore.fs" />
     <Compile Include="App/Project/ProjectConflicts.fs" />
     <Compile Include="App/Project/ProjectCandidates.fs" />
+    <Compile Include="App/Project/ProjectSumma.fs" />
     <Compile Include="App/Project/ProjectObligations.fs" />
     <Compile Include="App/Project/ProjectDetail.fs" />
     <Compile Include="App/Project/ProjectReview.fs" />

@@ -1399,6 +1399,164 @@
     </template>
 
     <!-- ======================= Reports ======================= -->
+    <!-- WI-0090: publishing approved time to Summa, handing the batch over and
+         applying Summa's feedback (requirements 17, 34, 39, 45). Summa's
+         transport today is the batch: the person carries it. -->
+    <template data-if="screenSumma">
+      <section class="chrona-screen" id="screen-summa" aria-labelledby="summa-title">
+        <div class="chrona-heading">
+          <p class="chrona-eyebrow">Billing</p>
+          <h1 class="chrona-title" id="summa-title" tabindex="-1">Publish time to Summa</h1>
+          <p class="chrona-intro">Chrona decides which time is authoritative and billable; Summa owns the money. Time you publish is recorded here first, then handed to Summa as a batch. Summa's feedback is pasted back. Chrona sends no rates, amounts or invoices.</p>
+        </div>
+        <template data-if="summaKnown">
+         <div class="chrona-stack">
+          <template data-if="summaAnswerOk">
+            <p class="chrona-intro" id="summa-answer" role="status" data-text="summaAnswer"></p>
+          </template>
+          <template data-if="summaAnswerRefused">
+            <div class="forma-alert chrona-notice" role="alert" data-tone="attention" id="summa-refusal">
+              <div class="forma-alert__icon" aria-hidden="true">!</div>
+              <div>
+                <p class="forma-alert__title">That was not done.</p>
+                <p id="summa-answer-refused" data-text="summaAnswer"></p>
+              </div>
+            </div>
+          </template>
+          <template data-if="hasSummaProblems">
+            <div class="forma-alert chrona-notice" role="alert" data-tone="attention" id="summa-problems">
+              <div class="forma-alert__icon" aria-hidden="true">!</div>
+              <div>
+                <p class="forma-alert__title">That was not done.</p>
+                <ul class="chrona-problems"><template data-each="summaProblems" data-key="id"><li data-bind-data-code="code" data-text="text"></li></template></ul>
+              </div>
+            </div>
+          </template>
+          <div class="chrona-layout">
+            <div class="chrona-stack">
+              <section class="forma-surface chrona-card" aria-labelledby="summa-ready-title" id="summa-ready">
+                <h2 class="chrona-section-title" id="summa-ready-title" data-text="summaReadyTitle"></h2>
+                <p class="chrona-intro" data-text="summaApprovalNote"></p>
+                <template data-if="noSummaReady">
+                  <p class="chrona-intro" id="summa-ready-empty">No approved time is waiting to be published.</p>
+                </template>
+                <template data-if="hasSummaReady">
+                 <div class="chrona-stack">
+                  <ul class="chrona-days" id="summa-ready-list">
+                    <template data-each="summaReady" data-key="id">
+                      <li class="chrona-days__item chrona-days__item--entry"><a class="chrona-link" data-bind-href="href" data-text="title"></a><span data-text="date"></span><strong data-text="billed"></strong></li>
+                    </template>
+                  </ul>
+                  <template data-if="summaMay">
+                    <button type="button" class="chrona-action chrona-action--primary chrona-action--full" id="publish-approved" data-event="publishApproved" data-text="summaPublishLabel"></button>
+                  </template>
+                 </div>
+                </template>
+                <template data-if="hasSummaWaiting">
+                  <p class="chrona-intro" id="summa-waiting" data-text="summaWaiting"></p>
+                </template>
+                <template data-if="summaMayNot">
+                  <p class="chrona-intro" id="summa-may-not">Publishing time needs the publish-billable-time access, which you do not hold. You can see what is waiting.</p>
+                </template>
+              </section>
+
+              <template data-if="hasSummaWithdraw">
+                <section class="forma-surface chrona-card" aria-labelledby="summa-withdraw-title" id="summa-withdraw">
+                  <h2 class="chrona-section-title" id="summa-withdraw-title">Publications to withdraw</h2>
+                  <p class="chrona-intro">This time was published, then corrected so that it is no longer billable as published. Withdrawing tells Summa; it is recorded once and handed over with the batch.</p>
+                  <ul class="chrona-conflicts" id="summa-withdraw-list">
+                    <template data-each="summaWithdraw" data-key="id">
+                      <li class="chrona-conflicts__item">
+                        <p><a class="chrona-link" data-bind-href="href" data-text="title"></a> <span data-text="date"></span></p>
+                        <p data-text="reason"></p>
+                        <template data-if="summaMay"><button type="button" class="chrona-action chrona-action--secondary" data-event="withdrawPublication">Withdraw this publication</button></template>
+                      </li>
+                    </template>
+                  </ul>
+                </section>
+              </template>
+
+              <template data-if="hasPublicationRefused">
+                <section class="forma-surface chrona-card" aria-labelledby="summa-refused-title">
+                  <h2 class="chrona-section-title" id="summa-refused-title">Refused by Summa</h2>
+                  <p class="chrona-intro">Summa read these and will not take them as they are. They are not sent again.</p>
+                  <ul class="chrona-conflicts" id="summa-refused-list">
+                    <template data-each="publicationRefused" data-key="id">
+                      <li class="chrona-conflicts__item"><p><code data-text="publication"></code></p><p data-text="reason"></p></li>
+                    </template>
+                  </ul>
+                </section>
+              </template>
+            </div>
+
+            <aside class="chrona-stack" aria-label="Hand-off and feedback">
+              <section class="forma-surface chrona-card" aria-labelledby="summa-handoff-title" id="summa-handoff">
+                <h2 class="chrona-section-title" id="summa-handoff-title">Hand the batch to Summa</h2>
+                <template data-if="hasSummaBatch">
+                 <div class="chrona-stack">
+                  <p class="chrona-intro" id="summa-batch-count" data-text="summaBatchTitle"></p>
+                  <label class="forma-field__label" for="hand-off-batch">The batch, one message per line</label>
+                  <textarea id="hand-off-batch" class="chrona-export" rows="8" readonly aria-describedby="hand-off-help" data-bind-value="summaBatch"></textarea>
+                  <p class="chrona-intro" id="hand-off-help">Copy it, give it to Summa's import, then confirm that Summa accepted it. A message not confirmed stays in the batch and can be handed over again; Summa reads the same message as the same one.</p>
+                  <button type="button" class="chrona-action chrona-action--secondary chrona-action--full" id="hand-off-copy" data-event="copyBatch">Copy the batch</button>
+                  <template data-if="summaMay">
+                   <div class="chrona-stack">
+                    <template data-if="summaCanHandOver">
+                      <button type="button" class="chrona-action chrona-action--primary chrona-action--full" id="hand-off-done" data-event="handedOver">I handed it to Summa</button>
+                    </template>
+                    <template data-if="summaConfirming">
+                      <div class="forma-alert chrona-notice" role="alertdialog" aria-labelledby="hand-off-confirm-title" data-tone="attention" id="hand-off-confirm">
+                        <div class="forma-alert__icon" aria-hidden="true">!</div>
+                        <div class="chrona-stack">
+                          <p class="forma-alert__title" id="hand-off-confirm-title">Did Summa's import accept this batch?</p>
+                          <p class="chrona-intro">Confirming marks every message in it as handed over. Do this only once Summa has accepted it.</p>
+                          <div class="chrona-conflicts__actions">
+                            <button type="button" class="chrona-action chrona-action--primary" id="hand-off-confirmed" data-event="handedOverConfirmed">Yes, mark it handed over</button>
+                            <button type="button" class="chrona-link" data-event="handedOverCancel">Not yet</button>
+                          </div>
+                        </div>
+                      </div>
+                    </template>
+                   </div>
+                  </template>
+                 </div>
+                </template>
+                <p class="chrona-intro" id="summa-delivered" data-text="summaDelivered"></p>
+              </section>
+
+              <section class="forma-surface chrona-card" aria-labelledby="summa-feedback-title" id="summa-feedback">
+                <h2 class="chrona-section-title" id="summa-feedback-title">Paste Summa's feedback</h2>
+                <label class="forma-field__label" for="summa-feedback-text">Feedback from Summa, one message per line</label>
+                <textarea id="summa-feedback-text" rows="6" aria-describedby="summa-feedback-help" data-event="summaFeedback" data-on="input" data-bind-value="summaFeedback"></textarea>
+                <p class="chrona-intro" id="summa-feedback-help">Each message is applied once. A message that cannot be read, is for another organization, or names a publication Chrona did not record is kept with why, and changes nothing.</p>
+                <template data-if="summaMay">
+                  <button type="button" class="chrona-action chrona-action--primary chrona-action--full" id="apply-feedback" data-event="applyFeedback">Apply the feedback</button>
+                </template>
+                <template data-if="hasPublicationNotApplied">
+                  <div>
+                    <h3 class="chrona-subtitle">Feedback not applied</h3>
+                    <ul class="chrona-conflicts" id="summa-not-applied-list">
+                      <template data-each="publicationNotApplied" data-key="id">
+                        <li class="chrona-conflicts__item"><p>About <code data-text="publication"></code></p><p data-text="reasons"></p></li>
+                      </template>
+                    </ul>
+                  </div>
+                </template>
+              </section>
+            </aside>
+          </div>
+         </div>
+        </template>
+        <template data-if="summaUnknown">
+          <div class="forma-empty-state chrona-empty" id="summa-unknown">
+            <div class="forma-empty-state__symbol" aria-hidden="true">□</div>
+            <h2>The publication records are not read from GitHub.</h2>
+            <p class="chrona-intro">Publishing needs the records as GitHub holds them. Open Chrona online, with records kept on GitHub.</p>
+          </div>
+        </template>
+      </section>
+    </template>
+
     <template data-if="screenReports">
       <section class="chrona-screen" id="screen-reports" aria-labelledby="reports-title">
         <div class="chrona-heading">
@@ -1946,6 +2104,7 @@
             <template data-if="hasPublications">
             <section class="forma-surface chrona-card" aria-labelledby="publications-title" id="publications">
               <h2 class="chrona-section-title" id="publications-title">Publications to Summa</h2>
+              <p class="chrona-intro"><a class="chrona-link" id="open-summa" data-bind-href="summaHref">Publish time, hand over the batch and paste Summa's feedback</a>.</p>
               <p class="chrona-intro">Time Chrona publishes is recorded before anything is sent. Summa reads it as a batch, and its feedback comes back the same way.</p>
               <p class="chrona-intro" role="status" id="publication-summary" data-text="publicationSummary"></p>
               <template data-if="hasPublicationBatch">

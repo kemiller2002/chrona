@@ -603,6 +603,25 @@
       "guards": [
         "signedIn"
       ],
+      "name": "summa",
+      "params": [
+        {
+          "default": null,
+          "in": "query",
+          "name": "org",
+          "required": false,
+          "type": "string",
+          "values": null
+        }
+      ],
+      "pattern": "/summa",
+      "requires": [],
+      "returnTarget": true
+    },
+    {
+      "guards": [
+        "signedIn"
+      ],
       "name": "settings.all",
       "params": [
         {

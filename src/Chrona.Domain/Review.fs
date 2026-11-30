@@ -232,6 +232,14 @@ let attestationChanges (workflow: Workflow) (attestation: Attestation) =
     let before = Set.ofList attestation.Covered
     Set.union (Set.difference before now) (Set.difference now before) |> Set.map fst |> Set.toList
 
+/// The approval that covers this exact activity revision, the latest first:
+/// what publication needs where approval is required.
+let coveringApproval (workflow: Workflow) (activity: Activity) =
+    workflow.Approvals
+    |> List.filter (fun found -> List.contains (activity.ActivityId, activity.Revision) found.Covered)
+    |> List.sortByDescending _.At
+    |> List.tryHead
+
 /// What would be published for one activity, if every gate passes (17).
 let candidate (config: ReviewConfig) (policies: Billing.BillingPolicy list) (workflow: Workflow) (id: string) =
     lookup workflow id
@@ -292,6 +300,14 @@ let stage (config: ReviewConfig) (policies: Billing.BillingPolicy list) (context
             | other -> Error [ PublicationStateConflict $"{id} is {other}, not ready to stage" ]))
     |> all
     |> Result.map (fun staged -> transition context "stage" None staged workflow)
+
+/// Whether published time was corrected so that it is no longer billable as
+/// published (voided, split or merged away, or not billable): its publication
+/// can be withdrawn. Time that was only changed and is still billable is
+/// published again as a new revision instead.
+let withdrawable (activity: Activity) =
+    activity.Publication = AdjustmentRequired
+    && not (activity.Record = Recorded && activity.Billability = Billable)
 
 /// Records Summa's report that published time was invoiced (6.3): the
 /// publication must be the one recorded for that activity, at that revision.

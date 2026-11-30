@@ -33,6 +33,28 @@ let emptyClassification =
       BusinessPurpose = ""
       Tags = [] }
 
+/// The Summa screen (WI-0090): the hand-off's confirmation, Summa's feedback
+/// as pasted, and what the last request about the publications came to.
+type SummaDraft =
+    { /// The batch was copied and the person is asked to confirm that
+      /// Summa's import accepted it, before it is marked handed over.
+      ConfirmingHandoff: bool
+      /// Summa's feedback as pasted: one message per line.
+      Feedback: string
+      /// The pasted feedback is being applied; it is cleared once it was.
+      Applying: bool
+      /// What the last request came to, in words, and whether it was
+      /// refused.
+      Answer: string
+      Refused: bool }
+
+let emptySumma =
+    { ConfirmingHandoff = false
+      Feedback = ""
+      Applying = false
+      Answer = ""
+      Refused = false }
+
 type ManualDraft =
     { Classification: ClassificationDraft
       StartDate: string

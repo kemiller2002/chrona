@@ -115,6 +115,9 @@ type Place =
     | Candidates of CandidateQuery
     /// One candidate: what was observed, and deciding it.
     | Candidate of id: string
+    /// Publishing approved time to Summa, handing the batch over and applying
+    /// Summa's feedback (WI-0090).
+    | Summa
     /// The More screen, or one of its parts.
     | Settings of Section option
     /// Sign-in, with the relative address to return to afterwards.
@@ -184,6 +187,9 @@ module Names =
 
     [<Literal>]
     let Candidate = "candidate"
+
+    [<Literal>]
+    let Summa = "summa"
 
     /// The More screen: every part of it (`settings.all`), the parts only an
     /// administrator works in (`settings.people`, `settings.index`), and the
@@ -322,6 +328,7 @@ let internal routes: Route list =
                   [ optional "status" (ParamType.Enum candidateStatuses) |> QueryParam.withDefault (Value.Text awaitingCandidates.Status)
                     optional "source" ParamType.String ] }
       guarded { Route.create Names.Candidate "candidates/{id}" with Requires = [ Requires.Candidate ] }
+      guarded (Route.create Names.Summa "summa")
       guarded
           { Route.create "settings" "more" with
               Children =

@@ -40,6 +40,50 @@ let internal actionLabel =
     | "candidates" -> "Decide them"
     | _ -> "See details"
 
+/// Time Summa asked to have corrected, and what Chrona holds for Summa that
+/// is not settled: messages Summa refused, feedback that was not applied,
+/// and messages not yet handed over (17, 34; WI-0089).
+let internal summaObligations (model: Model) =
+    let publications = model.Publications
+    let recorded = model.Ledger.Activities |> Map.toList |> List.map snd |> List.filter (fun a -> a.Record = Recorded)
+
+    [ match recorded |> List.filter (fun a -> a.Publication = AdjustmentRequired) with
+      | [] -> ()
+      | adjust ->
+          yield
+              "summa-adjustment",
+              $"{Format.minutes (adjust |> List.sumBy _.Minutes)} of published time needs an adjustment",
+              plural adjust.Length "activity was" "activities were"
+              + " published or invoiced, then changed, or Summa asked for a correction. Correct the time, then publish it again.",
+              "goToday"
+
+      match publications.Refused with
+      | [] -> ()
+      | refused ->
+          yield
+              "summa-refused",
+              plural refused.Length "message was" "messages were" + " refused by Summa",
+              "Summa read them and will not take them as they are. They are not sent again. See them under More.",
+              "goMore"
+
+      match publications.NotApplied with
+      | [] -> ()
+      | unapplied ->
+          yield
+              "summa-feedback",
+              plural unapplied.Length "message from Summa was" "messages from Summa were" + " not applied",
+              "Each is kept with why it was not applied. See them under More.",
+              "goMore"
+
+      match publications.Awaiting with
+      | [] -> ()
+      | waiting ->
+          yield
+              "summa-handoff",
+              plural waiting.Length "publication message waits" "publication messages wait" + " to be handed to Summa",
+              "Copy the batch and give it to Summa's import, then confirm it was handed over. See it under More.",
+              "goMore" ]
+
 /// Unresolved work, as one projection rather than scattered warnings.
 let internal obligations (model: Model) =
     [ match model.Stopped with
@@ -108,6 +152,10 @@ let internal obligations (model: Model) =
               plural orphaned.Length "receipt names a candidate" "receipts name candidates" + " that is not stored",
               "Written outside Chrona, or the candidate was removed. Its observation was not decided here. See them under More.",
               "goMore"
+
+      // Summa (17, 34; WI-0089): what Chrona recorded for Summa and what
+      // came back, each leading to where it is resolved.
+      yield! summaObligations model
 
       for case in model.Store.Conflicts do
           yield $"conflict-{case.Id}", conflictTitle case, "It changed elsewhere first. Keep what is stored, or redo yours on it.", "goMore"

@@ -222,6 +222,46 @@ let idleInbox =
       Orphaned = []
       LastRun = None }
 
+/// What Chrona holds of its publications to Summa (CHX-170, CHX-340, CHX-390;
+/// WI-0089), as the store read it: plain data, so the engine knows nothing of
+/// the contract's types. Nothing here is a rate, an amount or an invoice.
+type PublicationStatus =
+    { /// The stored publication records were read from GitHub. False while
+      /// the records are shown from the read cache, or nothing is stored.
+      Known: bool
+      /// Messages recorded for Summa that were not handed over yet (or whose
+      /// hand-off failed): their message ids, oldest first.
+      Awaiting: string list
+      /// The messages due, as Summa's import reads them: one per line, to copy.
+      Batch: string
+      /// Messages Summa accepted.
+      Delivered: int
+      /// Messages Summa read and refused, never sent again: message id,
+      /// publication id and Summa's reason.
+      Refused: (string * string * string) list
+      /// Feedback from Summa that Chrona did not apply, kept with why:
+      /// feedback id, the publication it names (if it could be read) and the
+      /// stable diagnostic codes.
+      NotApplied: (string * string * string) list }
+
+let idlePublications =
+    { Known = false
+      Awaiting = []
+      Batch = ""
+      Delivered = 0
+      Refused = []
+      NotApplied = [] }
+
+/// What the engine asks the store to do with the stored publications. The
+/// store applies Chrona's rules to what it holds and answers with
+/// `PublicationAnswered`.
+type PublicationRequest =
+    /// The person handed these messages to Summa and Summa's import
+    /// accepted them.
+    | HandedOff of messageIds: string list
+    /// The person pasted Summa's feedback: one message per line.
+    | FeedbackPasted of text: string
+
 /// Another of the deployment's organizations, read for a report across
 /// organizations (WI-0075): what this person may see of its time.
 type Elsewhere =
@@ -283,4 +323,6 @@ type StoreContents =
       Reviewing: Activity list
       /// Observations' candidates read: every one still to decide, and those
       /// decided in the months read (WI-0038).
-      Candidates: Observations.Candidate list }
+      Candidates: Observations.Candidate list
+      /// What the stored publications to Summa hold (WI-0089).
+      Publications: PublicationStatus }

@@ -9,6 +9,7 @@ open Arca
 open Arca.GitHub
 open Chrona.Domain
 open Chrona.Domain.Diagnostics
+open Chrona.Summa
 open Chrona.Engine.App
 open Chrona.Engine.App.ModelPorts
 open Chrona.Engine.App.ModelForms
@@ -110,7 +111,11 @@ type Opened =
       /// What the person must be told about the kept changes (LCP-062, LCP-066).
       Notice: string option
       /// The activity index as last read or written (WI-0034).
-      Index: Indexed }
+      Index: Indexed
+      /// The stored publication records and Summa's feedback receipts, as
+      /// last read from GitHub; None while the records are shown from the
+      /// read cache, which does not keep them (WI-0089).
+      Publications: PublicationRecord.Loaded option }
 
 let describeFailure =
     function

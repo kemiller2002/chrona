@@ -315,7 +315,8 @@ let ``where a deployment serves several organizations, the address names the one
                   Periods = None
                   Reviews = []
                   Reviewing = []
-                  Candidates = [] }
+                  Candidates = []
+                  Publications = idlePublications }
         )
 
     let _, effects = (opened, []) |> step (ui "goMore" "")

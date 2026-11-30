@@ -123,6 +123,9 @@ let internal requests (env: Env) (state: State) (effects: Update.Effect list) =
             | Update.ReadInboxes ->
                 env.Store.ReadInboxes()
                 state, requests, immediate
+            | Update.Publications request ->
+                env.Store.Publications request
+                state, requests, immediate
             | Update.LoadTimer key ->
                 minted (TimerLoad key), requests @ [ StorageGet(id, key) ], immediate
             | Update.SaveTimer(key, Some value) -> minted TimerSave, requests @ [ StorageSet(id, key, value) ], immediate

@@ -10,6 +10,7 @@ open Arca
 open Arca.GitHub
 open Chrona.Domain
 open Chrona.Domain.Diagnostics
+open Chrona.Summa
 open Chrona.Engine.App
 open Chrona.Engine.App.ModelPorts
 open Chrona.Engine.App.ModelForms
@@ -71,6 +72,36 @@ let readFolders (bridge: Bridge) (provider: StorageProvider) (folder: Namespace)
                             List.zip (listed |> List.map fst) found,
                             listed |> List.collect (fun (_, (_, incomplete)) -> incomplete)
                         )
+    }
+
+/// Reads the stored publication records and Summa's feedback receipts
+/// (WI-0089, DF-CHRONA-2026-0008): one folder per activity and one per year
+/// below the two record types, listed together and read together, then
+/// validated as the records they are. Never part of `Stored`: the activities'
+/// rules do not govern them.
+let readOutbox (bridge: Bridge) (provider: StorageProvider) (folder: Namespace) =
+    async {
+        match PublicationRecord.folders () with
+        | Error diagnostic -> return Error(Unopened.Refused(code diagnostic))
+        | Ok roots ->
+            let! listings = roots |> List.map (provider.List folder) |> InTurn.together bridge
+
+            match listings |> List.tryPick (function Error error -> Some error | Ok _ -> None) with
+            | Some error -> return Error(unopened error)
+            | None ->
+                let listed = List.zip roots (listings |> List.choose Result.toOption)
+                let subfolders = listed |> List.collect (fun (_, listing) -> listing.Entries |> List.filter _.IsFolder |> List.map _.Path)
+
+                let incomplete =
+                    listed
+                    |> List.filter (fun (_, listing) -> not listing.Complete)
+                    |> List.map (fun (path, _) -> IncompleteRead(RelativePath.render path))
+
+                match! readFolders bridge provider folder (Ok subfolders) with
+                | Error reason -> return Error reason
+                | Ok(found, more) ->
+                    let loaded = PublicationRecord.load (found |> List.collect snd)
+                    return Ok { loaded with Problems = loaded.Problems @ incomplete @ more }
     }
 
 /// Reads the folders these dates need for this person.
@@ -265,7 +296,8 @@ let contents (state: Opened) : StoreContents =
       Members = state.Stored.Members |> Map.toList |> List.map (fun (_, found) -> found.Membership)
       Held = state.Stored.Activities.HeldForReview |> Map.toList |> List.map (fun (_, found) -> found.Activity)
       Audit = Stored.audit state.Stored
-      Problems = Stored.problems state.Stored
+      Problems = Stored.problems state.Stored @ StorePublicationStatus.problems state
+      Publications = StorePublicationStatus.statusOf state
       Months = state.Months |> Set.toList
       Others = state.Others |> Set.toList
       History = history state.Index
@@ -300,8 +332,13 @@ let refreshWith (page: Page) (state: Opened) (dates: DateOnly list) (others: Set
             let! indexed =
                 readIndex (pinnedFor { Provider = state.Provider; PinAt = state.PinAt } token) state.Folder state.Session.ActorId months others stored state.Index
 
+            match! readOutbox page.Bridge (pinnedFor { Provider = state.Provider; PinAt = state.PinAt } token) state.Folder with
+            | Error reason -> return Error(reasonOf reason)
+            | Ok publications ->
+
             let next =
                 { state with
+                    Publications = Some publications
                     Basis = ReadAt token
                     Stored = stored
                     Read = read

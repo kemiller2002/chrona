@@ -274,7 +274,24 @@ let private richViews () =
         let opened = { state with Model = Some observed }
         [ view (send opened (locationChanged "#/candidates?status=all")); view (send opened (locationChanged "#/candidates/CAND-github-obs-1")) ]
 
-    [ activity; review; month; today; project; view restricted; view troubled; view administering; reviewing ] @ observing
+    // What Chrona holds for Summa (WI-0089): a batch waiting, a message Summa
+    // refused, and feedback that was not applied.
+    let publishing =
+        let model = state.Model.Value
+
+        let published =
+            { model with
+                Publications =
+                    { Known = true
+                      Awaiting = [ "pub-org_acme-A1-r1" ]
+                      Batch = "{}"
+                      Delivered = 1
+                      Refused = [ "pub-org_acme-A2-r1", "pub-org_acme-A2-r1", "the project is closed in Summa" ]
+                      NotApplied = [ "fb-1", "pub-org_acme-X9-r1", "CHRONA.PUBLICATION.UNKNOWN" ] } }
+
+        view (send { state with Model = Some published } (locationChanged "#/today/2026-10-08"))
+
+    [ activity; review; month; today; project; view restricted; view troubled; view administering; reviewing; publishing ] @ observing
 
 [<Fact>]
 let ``the application page binds only what its engine projects and sends only what it handles`` () =

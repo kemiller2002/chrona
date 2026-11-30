@@ -187,6 +187,7 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
             | ReadElsewhere wanted -> store.ReadElsewhere wanted
             | RebuildIndex -> store.Rebuild()
             | ReadInboxes -> store.ReadInboxes()
+            | Publications request -> store.Publications request
             | SendUnsent -> store.SendNow()
             | TakeOverQueue -> store.TakeOver()
             | SendEarlier -> store.SendEarlier()
@@ -317,6 +318,13 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
     member _.Now
         with get () = now
         and set value = now <- value
+
+    /// The engine asks the store about the stored publications (WI-0089):
+    /// what the person's screens will do, and what the store answers.
+    member this.Publish(request: PublicationRequest) =
+        this.Send(Update.PublicationAnswered(Ok ""))
+        store.Publications request
+        this.Settle()
 
     member this.Ui(name: string, value: string) = this.Send(Ui(name, None, value, None))
 

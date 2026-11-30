@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "repository": "chrona",
-  "nextSeq": 90,
+  "nextSeq": 91,
   "items": [
     {
       "id": "WI-0001",
@@ -1982,10 +1982,31 @@
       "description": "Split from WI-0061, which recorded publications before sending (Chrona.Summa.Outbox, chrona.publication records), applies Summa's feedback exactly once (chrona.summa-feedback receipts) and reaches Summa through a port (Chrona.Summa.Transport; first implementation the batch Summa's import reads, DF-SUMMA-2026-0039), tested against a fake Summa endpoint and Arca's in-memory provider (DF-CHRONA-2026-0008). Remaining: the engine and store use it - screens to stage and publish time, copy the hand-off batch and confirm it was handed off, paste Summa's feedback, and see refused messages, unapplied feedback, invoiced and adjustment-required time as obligations (CHX-340); the outbox read and written through the store port on GitHub in the same commit as the activities feedback changes, with PublicationRecord.unsourced run on load (CHX-390); a Summa endpoint implementation once Summa chooses one; the real end-to-end check once Summa is deployed (Summa WI-0036). Requirements 17 (CHX-170), 39 (CHX-390), 45 (CHX-450), 34 (CHX-340).",
       "tags": [],
       "priority": "high",
-      "status": "captured",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-11-29T09:03:55.746Z",
-      "updatedAt": "2026-11-29T09:03:55.746Z",
+      "updatedAt": "2026-11-30T07:55:31.000Z",
+      "createdBy": "unknown",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "anthropic/claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
+    },
+    {
+      "id": "WI-0090",
+      "title": "Chrona 12d: publication screens - stage and publish approved time (Chrona.Summa.Outbox.publish with approvals from the stored period reviews, stored in one commit with the activities), the hand-off screen (copy the batch, confirm it, paste Summa's feedback; Effect Publications and PublicationAnswered already exist), withdraw a publication, judge a publication whose source month was not read, and the Summa endpoint once Summa chooses one and the real end-to-end check once Summa is deployed (Summa WI-0036) (CHX-170, CHX-390, CHX-450, CHX-340 remainders; split from WI-0089)",
+      "description": null,
+      "tags": [],
+      "priority": "high",
+      "status": "captured",
+      "attachments": [],
+      "createdAt": "2026-11-30T07:45:07.906Z",
+      "updatedAt": "2026-11-30T07:45:07.906Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",

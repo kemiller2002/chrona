@@ -73,6 +73,9 @@ type Msg =
     | UnsentHandedOver of commitIds: string list
     /// Where reading producers' inboxes stands (WI-0038).
     | InboxReconciled of InboxStatus
+    /// What a request about the stored publications came to: what was done,
+    /// or why nothing was (WI-0089).
+    | PublicationAnswered of Result<string, string>
     /// Other organizations read for a report across organizations (WI-0075).
     | ElsewhereRead of Elsewhere list
     /// Chrona's data was cleared from this browser, or why it was not.
@@ -161,6 +164,9 @@ type Effect =
     | RebuildIndex
     /// Read the producers' inboxes now (WI-0038).
     | ReadInboxes
+    /// Hand publications to Summa, or apply its feedback, as the store holds
+    /// them (WI-0089); answered with `PublicationAnswered`.
+    | Publications of PublicationRequest
     /// Send this account's unsent changes now.
     | SendUnsent
     /// Move focus to the control with this id: the control the person used

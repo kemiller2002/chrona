@@ -207,9 +207,31 @@ for the diagnosis, the evidence, and one unexercised watch item.
   drives an `Endpoint`; `Transport.Handoff` is the batch Summa reads.
   Loading validates the records; `PublicationRecord.unsourced` reports a
   publication without its source revision. Tested in `SummaTransportTests`
-  against a fake Summa endpoint and Arca's in-memory provider; not yet used
-  by the engine or the GitHub store (WI-0089), and no real end-to-end check
-  against Summa (waits on Summa WI-0036).
+  against a fake Summa endpoint and Arca's in-memory provider, and no real
+  end-to-end check against Summa (waits on Summa WI-0036).
+- The stored outbox in the application (WI-0089): `Chrona.Application` reads
+  the `chrona.publication` and `chrona.summa-feedback` records with the
+  records (`StoreReads.readOutbox`, kept in `Opened.Publications`; not in
+  the read cache, so nothing is shown or changed from it) and gives the
+  engine plain data only (`ModelPorts.PublicationStatus`, `model.Publications`;
+  the engine still does not reference `Chrona.Summa`). The engine asks with
+  `Effect.Publications (HandedOff ids | FeedbackPasted text)` and hears
+  `PublicationAnswered`; `StorePublications.publicationJob` applies Chrona's
+  rules (`Transport.Handoff.handedOff`, `Transport.applyFeedback`) to what is
+  stored and writes the outbox, the activities the feedback changed, their
+  audit entries and the index in one commit conditioned on the records as
+  read (the way `InboxPass` writes), refusing, with nothing changed, while
+  GitHub is out of reach or the person's own changes wait to be sent.
+  Feedback about a month this page has not read reads it first. Obligations
+  (`ProjectObligations.summaObligations`): adjustment-required time,
+  refused messages, feedback not applied, messages waiting to be handed
+  over; More shows the batch and the reasons (`#publications`, read-only).
+  `PublicationRecord.unsourced` runs for messages whose performer's month was
+  read (`StorePublicationStatus.problems`). Tested in `StorePublicationTests`.
+  The screens that stage and publish, copy and confirm the batch and paste
+  feedback, withdrawal, an endpoint and the real check are WI-0090; an
+  engine event for each is all they need, since the effect and the answer
+  exist.
 - The device's timer (WI-0055): the active or stopped timer is kept in this
   browser per account (`TimerRecord`), recovered explicitly at startup, and
   keeps working when the records cannot be opened; a timer overlapping time
@@ -269,7 +291,7 @@ for the diagnosis, the evidence, and one unexercised watch item.
   every address names the one worked in (`?org=`), and a link into another
   switches to it; candidate review comes with WI-0038.
 - Not built: the iPhone VoiceOver pass (WI-0068),
-  the Summa publication screens and the outbox on GitHub (WI-0089), submission and approval screens (need actors and
+  the Summa publication screens (WI-0090), submission and approval screens (need actors and
   authorization, WI-0030 after Fides), and reports over stored data across
   people and organizations (WI-0039).
 - The legacy `time-tracking-application` is reconstructed, not migrated
@@ -280,7 +302,7 @@ for the diagnosis, the evidence, and one unexercised watch item.
 
 ## Next action (time domain)
 
-The iPhone VoiceOver pass, by a person (WI-0068); the Summa publication screens and the stored outbox on GitHub (WI-0089), and a Summa endpoint once Summa chooses one;
+The iPhone VoiceOver pass, by a person (WI-0068); the Summa publication screens - stage and publish, hand over, paste feedback, withdraw - and a Summa endpoint once Summa chooses one (WI-0090);
 the real sign-in and storage check once a deployment exists (WI-0052).
 
 ## Unresolved questions

@@ -3801,20 +3801,20 @@
         "EXE-20261222T171422547Z-1d74b590"
       ],
       "latestCheckpoint": {
-        "id": "15a9f15343aa03351560a881",
-        "recordedAt": "2026-12-22T17:17:26.000Z",
+        "id": "5a741049f054d905d6df6001",
+        "recordedAt": "2026-12-22T18:55:00.000Z",
         "executionId": "EXE-20261222T171422547Z-1d74b590",
         "repository": "chrona",
         "branch": "claude/ecstatic-ritchie-r9uuxq",
-        "commit": "cb062df62927af70620fcc04eafa1c2ec8fd2f6a",
+        "commit": "f2d6150a2d1d3d24f2d1e02df1eae55bef8e789f",
         "remote": {
           "name": "origin",
           "url": "https://github.com/kemiller2002/chrona"
         },
         "remoteBranch": "claude/ecstatic-ritchie-r9uuxq",
-        "remoteCommit": "cb062df62927af70620fcc04eafa1c2ec8fd2f6a",
-        "summary": "Authority mode implemented and unit-tested against locally packed Fides 0.4.0; PR 143 open as draft",
-        "nextAction": "After Fides 0.4.0 is released and listed in the Registry, install it with Conditor (vendor/nuget, fides.lock), run the full suite with npm ci and the browser tests, then complete",
+        "remoteCommit": "f2d6150a2d1d3d24f2d1e02df1eae55bef8e789f",
+        "summary": "Chrona signs in through the Fides central authority and reads through its Arca gateway; moved to echelon-current 1.46.0 (Fides 0.4.0); CI green on f2d6150",
+        "nextAction": "Merge chrona#143; live verification is Fides WI-0077",
         "verification": {
           "status": "verified",
           "mechanism": "git-remote-observation"

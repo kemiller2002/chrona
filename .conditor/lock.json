@@ -1,14 +1,14 @@
 {
   "schemaVersion": 4,
   "project": "chrona",
-  "manifestSha256": "e96de3f89f3e4a6380cb3c81482db5412006e749a444f39f4baa62d5b46a853a",
+  "manifestSha256": "e0422e79c718e499ea7178862a00edb1471a870b4ece1de8b7f750d097358d4f",
   "manifest": {
     "schemaVersion": 1,
     "name": "chrona",
     "registryAuthority": {
       "kind": "resolved-release-set",
       "path": ".conditor/authority/resolved-release-set.json",
-      "sha256": "4851c24d52cf3a7ef6dd2ccec26ef7a97c769dd06076b51dfede387c5a8cf8c9"
+      "sha256": "d47e562690f361ef023a080bf527c225c487929c7ec5fe1974efb5ef8a8ca35d"
     },
     "components": [
       {
@@ -18,7 +18,7 @@
       },
       {
         "id": "praxis",
-        "version": "3.26.0",
+        "version": "3.27.1",
         "required": true
       },
       {
@@ -33,7 +33,7 @@
       },
       {
         "id": "fides",
-        "version": "0.2.0",
+        "version": "0.4.0",
         "required": true
       },
       {
@@ -43,17 +43,17 @@
       },
       {
         "id": "limen-fsharp",
-        "version": "0.9.0",
+        "version": "0.9.1",
         "required": true
       },
       {
         "id": "forma",
-        "version": "1.0.1",
+        "version": "1.3.1",
         "required": true
       },
       {
         "id": "folio",
-        "version": "0.4.1",
+        "version": "0.4.3",
         "required": true
       },
       {
@@ -79,12 +79,12 @@
     },
     {
       "id": "praxis",
-      "version": "3.26.0",
+      "version": "3.27.1",
       "distribution": "host-tool",
       "package": "praxis",
-      "descriptorSha256": "5cb1f058f06dde4ff975e0c559b74a564abda5a78aadac1d4d3fd8f6e3eaefa7",
+      "descriptorSha256": "d51e5c0e9915f09b51e63377921d615c6ca19357aa6ddf7a988d2c390433f80a",
       "authority": "embedded-component-descriptor",
-      "sourceReference": "host:praxis@3.26.0"
+      "sourceReference": "host:praxis@3.27.1"
     },
     {
       "id": "visual-engineering",
@@ -105,11 +105,11 @@
     },
     {
       "id": "fides",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "distribution": "nuget",
-      "package": "EchelonFoundry.Fides,EchelonFoundry.Fides.Arca,EchelonFoundry.Fides.Client,EchelonFoundry.Fides.Hosting",
+      "package": "EchelonFoundry.Fides,EchelonFoundry.Fides.Arca,EchelonFoundry.Fides.Authority,EchelonFoundry.Fides.Client,EchelonFoundry.Fides.Hosting",
       "authority": "registry-resolved-set",
-      "sourceReference": "nuget-feed:kemiller2002/fides@v0.2.0#sha256:0ef2204d8ec298e6d930ce11d66629794486a5e31367959d7f9dbd39468b6a2a"
+      "sourceReference": "nuget-feed:kemiller2002/fides@v0.4.0#sha256:927720f597a80020f7fa1ad7880baa7d616985466ef9edb9bb831de522d3a060"
     },
     {
       "id": "summa-contracts",
@@ -121,29 +121,29 @@
     },
     {
       "id": "limen-fsharp",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "distribution": "nuget",
       "package": "EchelonFoundry.Limen.Contract,EchelonFoundry.Limen.Guest,EchelonFoundry.Limen.Routing,EchelonFoundry.Limen.Store",
       "authority": "registry-resolved-set",
-      "sourceReference": "nuget-feed:kemiller2002/limen@v0.9.0#sha256:d8aec120fdaff6bb2a9dcd6e4d79b8a92d69f8cc0227de1c6b7166c6c3b8ce3a"
+      "sourceReference": "nuget-feed:kemiller2002/limen@v0.9.1#sha256:c16f68bb8338a008f304f8ad110e3434dc3d4e9e12fa27ff07676182c7a486ca"
     },
     {
       "id": "forma",
-      "version": "1.0.1",
+      "version": "1.3.1",
       "distribution": "npm",
       "package": "@echelon-foundry/design-system",
-      "descriptorSha256": "8f57f88e60ee9e5284c60304a91e3c45c967f059c7123cb646e15f74062212bd",
+      "descriptorSha256": "74400009d7bea1c2c916fde8363e1deee56a108a0c25ba7ada4f615f988d189b",
       "authority": "embedded-component-descriptor",
-      "sourceReference": "npm:@echelon-foundry/design-system@1.0.1"
+      "sourceReference": "npm:@echelon-foundry/design-system@1.3.1"
     },
     {
       "id": "folio",
-      "version": "0.4.1",
+      "version": "0.4.3",
       "distribution": "npm",
       "package": "@echelon-foundry/print-components",
-      "descriptorSha256": "d56d30819e76bac24b0716238f937ccfc11a29643994a1233a734f5292836085",
+      "descriptorSha256": "78767939897beac084871d40cc766af7e0630c70aaf5a05caf729502657b4f5b",
       "authority": "embedded-component-descriptor",
-      "sourceReference": "npm:@echelon-foundry/print-components@0.4.1"
+      "sourceReference": "npm:@echelon-foundry/print-components@0.4.3"
     },
     {
       "id": "limen",

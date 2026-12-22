@@ -35,6 +35,9 @@ type IdentityPort =
       Receive: string -> unit
       /// Arca's token provider, once sign-in is configured.
       TokenProvider: unit -> Arca.TokenProvider option
+      /// Where Arca sends its GitHub requests when not to GitHub itself: the
+      /// central authority's gateway, once sign-in through it is configured.
+      ApiBase: unit -> string option
       /// GitHub refused the token: the session is revoked.
       ReportUnauthorized: unit -> Async<unit> }
 
@@ -81,6 +84,13 @@ let configuration (config: Deployment.IdentityConfig) : ClientConfiguration =
       ClientId = config.ClientId
       RedirectUri = config.RedirectUri }
 
+/// The central authority's Arca gateway for a deployment that signs in
+/// through it: GitHub's REST paths under `<authority>/arca`.
+let apiBase (config: Deployment.IdentityConfig) =
+    match config.Service with
+    | Deployment.CentralAuthority -> Some(config.Exchange.TrimEnd('/') + "/arca")
+    | Deployment.DirectExchange -> None
+
 /// The providers Chrona can sign in with.
 let catalog = ProviderCatalog.ofList [ GitHub.provider GitHub.githubDotCom ]
 
@@ -92,6 +102,7 @@ let ExchangeTimeoutMs = 15000
 /// the clock and the browser's cryptographic random source.
 let create (bridge: Bridge) (now: unit -> DateTimeOffset) (randomBytes: int -> byte array) : IdentityPort =
     let mutable client: FidesClient option = None
+    let mutable gateway: string option = None
 
     let read request =
         async {
@@ -100,11 +111,11 @@ let create (bridge: Bridge) (now: unit -> DateTimeOffset) (randomBytes: int -> b
             | _ -> return None
         }
 
-    let ports (exchange: string) =
+    let ports (exchange: string) (contentType: string) =
         { PostToExchange =
             fun path body ->
                 async {
-                    match! bridge.Call(Http("POST", exchange + path, [ "Content-Type", "application/json" ], Some body, ExchangeTimeoutMs, [])) with
+                    match! bridge.Call(Http("POST", exchange + path, [ "Content-Type", contentType ], Some body, ExchangeTimeoutMs, [])) with
                     | Answered(AppProtocol.HttpSucceeded(status, _, body)) -> return HttpOutcome.Responded { Status = status; Body = body }
                     | Answered(AppProtocol.HttpUnknown _) -> return HttpOutcome.Failed TransportFailure.TimedOut
                     | _ -> return HttpOutcome.Failed TransportFailure.Unreachable
@@ -139,8 +150,18 @@ let create (bridge: Bridge) (now: unit -> DateTimeOffset) (randomBytes: int -> b
 
     { Begin =
         fun config query ->
-            let fides = FidesClient.create (configuration config) catalog (ports config.Exchange)
+            let fides =
+                match config.Service with
+                | Deployment.DirectExchange -> FidesClient.create (configuration config) catalog (ports config.Exchange "application/json")
+                | Deployment.CentralAuthority ->
+                    CentralClient.create
+                        { Authority = config.Exchange
+                          ClientId = config.ClientId
+                          RedirectUri = config.RedirectUri }
+                        (ports config.Exchange CentralClient.FormContentType)
+
             client <- Some fides
+            gateway <- apiBase config
 
             if isCallback query then
                 bridge.Start(async {
@@ -176,6 +197,7 @@ let create (bridge: Bridge) (now: unit -> DateTimeOffset) (randomBytes: int -> b
                     return changed (changeOf (fides.State()))
                 })
       TokenProvider = fun () -> client |> Option.map Fides.Arca.TokenBridge.ofClient
+      ApiBase = fun () -> gateway
       ReportUnauthorized =
         fun () ->
             match client with

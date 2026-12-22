@@ -14,6 +14,18 @@
 ///     "location":{"owner":"acme-eu","repository":"chrona-eu","branch":"main","basePath":""}}]}
 /// ```
 ///
+/// A deployment that signs in through Fides' central authority names the
+/// authority instead of an exchange, and its client id is the one registered
+/// with the authority, not a GitHub client id:
+///
+/// ```json
+///  "identity":{"authority":"https://fides.acme.example","clientId":"chrona",
+///              "redirectUri":"https://chrona.acme.example/"}
+/// ```
+///
+/// Its GitHub data then travels through the authority's Arca gateway, and no
+/// GitHub credential reaches the browser.
+///
 /// `location`, `identity` and `organizations` are optional: a local
 /// deployment configures neither storage nor sign-in and runs as a local
 /// session in memory. A deployment that stores data on GitHub needs sign-in
@@ -40,8 +52,18 @@ type LocationConfig =
 
 /// How people sign in (CHX-022): Fides' exchange and the registration of
 /// this deployment with it.
+type IdentityService =
+    /// Fides' per-application token exchange: the browser holds GitHub's token.
+    | DirectExchange
+    /// Fides' central authority: the browser holds Fides' tokens only, and
+    /// GitHub is reached through the authority's Arca gateway.
+    | CentralAuthority
+
 type IdentityConfig =
-    { /// The exchange's origin, for example `https://fides.acme.example`.
+    { /// Which Fides service signs people in.
+      Service: IdentityService
+      /// The service's origin, for example `https://fides.acme.example`: the
+      /// exchange, or the central authority.
       Exchange: string
       /// The application's id as registered with the exchange.
       Application: string
@@ -202,6 +224,27 @@ let private identifier (name: string) (value: string) =
 let private identityOf value =
     match Json.field "identity" value with
     | None -> Ok None
+    | Some identity when (Json.field "authority" identity).IsSome ->
+        closed [ "authority"; "clientId"; "redirectUri" ] identity
+        |> Result.bind (fun _ ->
+            match
+                text "authority" identity |> Result.bind (address "authority" true),
+                text "clientId" identity |> Result.bind (identifier "clientId"),
+                text "redirectUri" identity |> Result.bind (address "redirectUri" false)
+            with
+            | Ok authority, Ok clientId, Ok redirectUri ->
+                Ok(
+                    Some
+                        { Service = CentralAuthority
+                          Exchange = authority
+                          Application = clientId
+                          Provider = "github"
+                          ClientId = clientId
+                          RedirectUri = redirectUri }
+                )
+            | Error e, _, _
+            | _, Error e, _
+            | _, _, Error e -> Error e)
     | Some identity ->
         closed [ "application"; "clientId"; "exchange"; "provider"; "redirectUri" ] identity
         |> Result.bind (fun _ ->
@@ -216,7 +259,8 @@ let private identityOf value =
                 if List.contains provider providers then
                     Ok(
                         Some
-                            { Exchange = exchange
+                            { Service = DirectExchange
+                              Exchange = exchange
                               Application = application
                               Provider = provider
                               ClientId = clientId

@@ -2,8 +2,8 @@
   "schema": "echelon.resolved-release-set/v1",
   "profile": {
     "id": "echelon-current",
-    "version": "1.43.0",
-    "sha256": "4b4f2c6b865a5ef83c0bc30adb1f752332dc8c7fda0551d7f52fa1bd05d68c3e"
+    "version": "1.46.0",
+    "sha256": "f652fbc9724b30dd086f1ef0c712654a2c709a1841494dd5e3b51c502107f843"
   },
   "platform": "linux-x64",
   "resolver": {
@@ -11,42 +11,42 @@
     "version": "0.1.0"
   },
   "catalogSnapshot": {
-    "sha256": "1f584946d69819dfa1983260b7a13cd3c819dd3a42bf1618a5ec18cdc11c82d4"
+    "sha256": "33dcad9b80b8591427dbfa64b4b354d6f2629ec61c4aaed4394d39f08fcb8059"
   },
   "components": [
     {
       "systemId": "praxis",
       "role": "host-tool",
       "required": true,
-      "version": "3.26.0",
+      "version": "3.27.1",
       "repository": "kemiller2002/praxis",
-      "tag": "v3.26.0",
-      "commit": "7427d1500cebfca5dfaa2b309ffb56f485be854d",
+      "tag": "v3.27.1",
+      "commit": "51a5e3e4f90f73b7801e0851a9f987e1a72469ef",
       "releaseStage": "stable",
       "lifecycleState": "active",
       "distributionClass": "self-contained-native-cli",
       "executable": "praxis",
       "releaseManifest": {
         "schema": "echelon.release/v2",
-        "sha256": "87754d1831a82a742b63804705eb3c03c9acda34f7c69d9a1760ba9107efc299"
+        "sha256": "720044e3901ea19825098f34e986b6874596a6a30aa3bfc4fbf983f4ca2acb84"
       },
       "distribution": {
         "mechanism": "github-release",
         "package": null,
-        "url": "https://github.com/kemiller2002/praxis/releases/tag/v3.26.0"
+        "url": "https://github.com/kemiller2002/praxis/releases/tag/v3.27.1"
       },
       "artifacts": [
         {
           "name": "praxis-linux-x64.tar.gz",
           "purpose": "executable",
           "platform": "linux-x64",
-          "sha256": "d417b99188d56d4d47eb672154fc53de7a0e7e53df2180c7fc1de3f5bece7fdb"
+          "sha256": "3339295e285c865920cf7153d838ef5a518e1605c68cb7dcfee5a85287712384"
         },
         {
           "name": "native-checksums.txt",
           "purpose": "checksums",
           "platform": null,
-          "sha256": "303e758bbbf2f9a210ff119986119bf222c292ee411e9de844194105929bed16"
+          "sha256": "fac6c05cffa1631fd04c38f7a1f23b39a97535c6bc578fde32b41ccb29340493"
         }
       ]
     },
@@ -162,10 +162,10 @@
       "systemId": "dokimos",
       "role": "repository-lifecycle",
       "required": true,
-      "version": "0.11.1",
+      "version": "0.13.0",
       "repository": "kemiller2002/dokimos",
-      "tag": "dokimos-v0.11.1",
-      "commit": "fecbe0c51dda4d87a78e43a034c38c00e6045c7b",
+      "tag": "dokimos-v0.13.0",
+      "commit": "304f9bb6c5534c6044571ffbea6aa0e116979cec",
       "releaseStage": "stable",
       "lifecycleState": "active",
       "distributionClass": "self-contained-native-cli",
@@ -176,25 +176,25 @@
       },
       "releaseManifest": {
         "schema": "echelon.release/v2",
-        "sha256": "c5bf0df99823aaf1f3d2fc0f11f56cc92f266952df4733e32f18719a56f9b285"
+        "sha256": "31706668af189ab628653f5d8f5f0be308e2e619f9f4f71b5b6e5139dca87c81"
       },
       "distribution": {
         "mechanism": "github-release",
         "package": null,
-        "url": "https://github.com/kemiller2002/dokimos/releases/tag/dokimos-v0.11.1"
+        "url": "https://github.com/kemiller2002/dokimos/releases/tag/dokimos-v0.13.0"
       },
       "artifacts": [
         {
           "name": "dokimos-linux-x64.tar.gz",
           "purpose": "executable",
           "platform": "linux-x64",
-          "sha256": "31578ce40622823c323cd2d9699aebd08c98503c59122d61b4bc98e6f06dc337"
+          "sha256": "d0f2f96ae1850e7cb21b741aad3d5bd272068b796d380603c4fa6228941b8d6b"
         },
         {
           "name": "dokimos-checksums.txt",
           "purpose": "checksums",
           "platform": null,
-          "sha256": "c3b301b8c3678a0d335cf5412e86705cca4ddf3f797e32743525432fd1783a40"
+          "sha256": "d1ee29e608fad84da82affbfa31012492b4c97445de9728d6eac126919005cfc"
         },
         {
           "name": "LICENSE",
@@ -370,35 +370,35 @@
       "systemId": "forma",
       "role": "project-binding",
       "required": true,
-      "version": "1.0.1",
+      "version": "1.3.1",
       "repository": "kemiller2002/forma",
-      "tag": "v1.0.1",
-      "commit": "0ddbfc968aeb79062513da97d06d1ea959dcf02a",
+      "tag": "v1.3.1",
+      "commit": "598702c9821e8b142670368ef5949ccf8901e256",
       "releaseStage": "stable",
       "lifecycleState": "active",
       "distributionClass": "web-package",
       "executable": null,
       "releaseManifest": {
         "schema": "echelon.release/v2",
-        "sha256": "9ba65daedb5171c3bd369ae34d01ef8e1b159e1d3f0f6a3db3e58db5abae5774"
+        "sha256": "11553a381968e08f3743ae87b95f62fe1eae712bfa42fe8431f2d760bd37fa83"
       },
       "distribution": {
         "mechanism": "github-release",
         "package": "@echelon-foundry/design-system",
-        "url": "https://github.com/kemiller2002/forma/releases/tag/v1.0.1"
+        "url": "https://github.com/kemiller2002/forma/releases/tag/v1.3.1"
       },
       "artifacts": [
         {
-          "name": "echelon-foundry-design-system-1.0.1.tgz",
+          "name": "echelon-foundry-design-system-1.3.1.tgz",
           "purpose": "package",
           "platform": null,
-          "sha256": "db4a8bf7bcf6ba7826f1605c4265ea86c456464f2e2a3eef18d026f24c242056"
+          "sha256": "18ca14fbb08d9fe09c233adbf2e712ecf05ea11a6a06418cd6ea37fb4ea27c04"
         },
         {
           "name": "forma-marketing.sha256",
           "purpose": "checksums",
           "platform": null,
-          "sha256": "4fa7e5b24926e085543d0f6e00142256d255df367f9f236ccd38512109d1d6ca"
+          "sha256": "ae5f021e2cee921875fffaf6560a07992d5c1f06d9a3fddb1c0bad2ca77d81b2"
         }
       ]
     },
@@ -406,35 +406,35 @@
       "systemId": "folio",
       "role": "project-binding",
       "required": true,
-      "version": "0.4.1",
+      "version": "0.4.3",
       "repository": "kemiller2002/folio",
-      "tag": "v0.4.1",
-      "commit": "a94cea73dd4b4c5409fb0d4399ba65f7dbc51f5e",
+      "tag": "v0.4.3",
+      "commit": "645c2685ec2ad346ebfbfa38ca914905e8515b9c",
       "releaseStage": "stable",
       "lifecycleState": "active",
       "distributionClass": "web-package",
       "executable": null,
       "releaseManifest": {
         "schema": "echelon.release/v2",
-        "sha256": "d453d980ce7f81e3c5bd227e34bd8d287417ea79ca09aa97ae9fdc56a28c6880"
+        "sha256": "dd339a47a2d1b15515ac3776c840c430a794a2dfc0eb4a8a48ccc2397e7dbacc"
       },
       "distribution": {
         "mechanism": "github-release",
         "package": "@echelon-foundry/print-components",
-        "url": "https://github.com/kemiller2002/folio/releases/tag/v0.4.1"
+        "url": "https://github.com/kemiller2002/folio/releases/tag/v0.4.3"
       },
       "artifacts": [
         {
-          "name": "echelon-foundry-print-components-0.4.1.tgz",
+          "name": "echelon-foundry-print-components-0.4.3.tgz",
           "purpose": "package",
           "platform": null,
-          "sha256": "57c6a0eccad41e6acef7c0b91a6e072276b0ebaddda27fbb3b36abd956aeea1b"
+          "sha256": "e5a30bce399602bc9b7f3d8f9940bf7297f9b7ddbbca09825f35bc3aad279518"
         },
         {
           "name": "checksums.txt",
           "purpose": "checksums",
           "platform": null,
-          "sha256": "aab49e9b12a85db0fd5a206b33378cbc3038b326664d6c6e2eab6c3812a2e328"
+          "sha256": "9c8fd6423f108e8e170f29d5c62d7aebd5cef97836b3cc08946a0d1a6ff08b9c"
         }
       ]
     },
@@ -442,10 +442,10 @@
       "systemId": "strata",
       "role": "repository-lifecycle",
       "required": false,
-      "version": "0.1.1",
+      "version": "0.1.2",
       "repository": "kemiller2002/strata",
-      "tag": "v0.1.1",
-      "commit": "f650d91e2930dfcbe82a1d2c52d8c5245e0f9996",
+      "tag": "v0.1.2",
+      "commit": "df8aeecc5e8d23d88515b10082d139f5ab02592a",
       "releaseStage": "stable",
       "lifecycleState": "active",
       "distributionClass": "self-contained-native-cli",
@@ -456,25 +456,25 @@
       },
       "releaseManifest": {
         "schema": "echelon.release/v2",
-        "sha256": "262bf735e8af934a5d104cad910e34d55e8ffcf310696f8604560bc73eb8ab04"
+        "sha256": "440b4dc3da770d3e38d0374ae6f03874095b9110b41cf89d76f1b2cd553bfdcf"
       },
       "distribution": {
         "mechanism": "github-release",
         "package": null,
-        "url": "https://github.com/kemiller2002/strata/releases/tag/v0.1.1"
+        "url": "https://github.com/kemiller2002/strata/releases/tag/v0.1.2"
       },
       "artifacts": [
         {
           "name": "strata-linux-x64.tar.gz",
           "purpose": "executable",
           "platform": "linux-x64",
-          "sha256": "497ec245b60994e13b8a8923ec6a8fb994acdb8365d022e9e4fcf955605f2a1b"
+          "sha256": "f20d6caf50e1c77d7070c6feb351958b7c7472b33da2ca72365a0db7e1dae63f"
         },
         {
           "name": "native-checksums.txt",
           "purpose": "checksums",
           "platform": null,
-          "sha256": "fc42113dfbeb48f361cd2b402c1a3a5dbdcd3c38c35034e2856544f7d618a1fe"
+          "sha256": "f8975a6b4aec55806c55584e4feb72fb150691972ddf92d5acbf9757a5255a6f"
         }
       ]
     },
@@ -530,53 +530,65 @@
       "systemId": "fides",
       "role": "project-binding",
       "required": false,
-      "version": "0.2.0",
+      "version": "0.4.0",
       "repository": "kemiller2002/fides",
-      "tag": "v0.2.0",
-      "commit": "dea13cef62b0bd34e2d4295659b4965da87f2698",
+      "tag": "v0.4.0",
+      "commit": "8ee7d8deed4502d1aafe6d285d1ac43c79ed34d9",
       "releaseStage": "stable",
       "lifecycleState": "active",
       "distributionClass": "nuget-library",
       "executable": null,
       "releaseManifest": {
         "schema": "echelon.release/v2",
-        "sha256": "0ef2204d8ec298e6d930ce11d66629794486a5e31367959d7f9dbd39468b6a2a"
+        "sha256": "927720f597a80020f7fa1ad7880baa7d616985466ef9edb9bb831de522d3a060"
       },
       "distribution": {
         "mechanism": "github-release",
         "package": null,
-        "url": "https://github.com/kemiller2002/fides/releases/tag/v0.2.0"
+        "url": "https://github.com/kemiller2002/fides/releases/tag/v0.4.0"
       },
       "artifacts": [
         {
-          "name": "EchelonFoundry.Fides.0.2.0.nupkg",
+          "name": "EchelonFoundry.Fides.0.4.0.nupkg",
           "purpose": "package",
           "platform": null,
-          "sha256": "ee557e9285894d898f6a727b8ced968fc08c6f73bc8b3cc86bc5f5c669a31863"
+          "sha256": "5f5ec1ea24a43f14b19bb6bf2d0f949d410cc630b9886a935d1318c0ab413cc0"
         },
         {
-          "name": "EchelonFoundry.Fides.Arca.0.2.0.nupkg",
+          "name": "EchelonFoundry.Fides.Arca.0.4.0.nupkg",
           "purpose": "package",
           "platform": null,
-          "sha256": "c7c8df26a47d49f0385d39f1614d03837671e7b6c071baa399cab910bb42b84b"
+          "sha256": "648a24e8d40d53a4c3205d7792c1512be0676c3e480391e5e5043d4f2acd6747"
         },
         {
-          "name": "EchelonFoundry.Fides.Client.0.2.0.nupkg",
+          "name": "EchelonFoundry.Fides.Authority.0.4.0.nupkg",
           "purpose": "package",
           "platform": null,
-          "sha256": "b65efb1357cd10fcf2d9a2e2080e24cb2f488c470ba8802e6d4a578628936e95"
+          "sha256": "d157528b850fc94647b9a91c102219312cf63d78c72dae4533aa0c5511c5e7af"
         },
         {
-          "name": "EchelonFoundry.Fides.Hosting.0.2.0.nupkg",
+          "name": "EchelonFoundry.Fides.Client.0.4.0.nupkg",
           "purpose": "package",
           "platform": null,
-          "sha256": "53f8126e8b74002d71bd2ae539640951c5a103bcf2c6e17d33a527d75128f944"
+          "sha256": "1fef89035fe9a1c89fbefd7e6b697d7a88ec9846901e4031f22d38677811b544"
+        },
+        {
+          "name": "EchelonFoundry.Fides.Hosting.0.4.0.nupkg",
+          "purpose": "package",
+          "platform": null,
+          "sha256": "e06076bb40652393790f93c8717b1d9bcb44adf863b8bb70567278d6a21c8009"
+        },
+        {
+          "name": "fides-sbom.cdx.json",
+          "purpose": "sbom",
+          "platform": null,
+          "sha256": "c2f543253a32d4a835bb3d3eed7524689836821710d2b0dbddbea9b17aa7cd0d"
         },
         {
           "name": "checksums.txt",
           "purpose": "checksums",
           "platform": null,
-          "sha256": "a32e49303d650afa60cd51f860732216afb633c103f0c4ce0cbf76c93592378d"
+          "sha256": "41d43ee2b994ddc3dffe5021aba01da7629a93b9c0af83e5e2ad42702fdfb4cd"
         }
       ]
     },
@@ -620,53 +632,53 @@
       "systemId": "limen-fsharp",
       "role": "project-binding",
       "required": false,
-      "version": "0.9.0",
+      "version": "0.9.1",
       "repository": "kemiller2002/limen",
-      "tag": "v0.9.0",
-      "commit": "96eb75fb5c5aeea41f59e7476d76e143dc35a759",
+      "tag": "v0.9.1",
+      "commit": "743cdb9be8971c0a3a250906a6e2e112170dfae0",
       "releaseStage": "stable",
       "lifecycleState": "active",
       "distributionClass": "nuget-library",
       "executable": null,
       "releaseManifest": {
         "schema": "echelon.release/v2",
-        "sha256": "d8aec120fdaff6bb2a9dcd6e4d79b8a92d69f8cc0227de1c6b7166c6c3b8ce3a"
+        "sha256": "c16f68bb8338a008f304f8ad110e3434dc3d4e9e12fa27ff07676182c7a486ca"
       },
       "distribution": {
         "mechanism": "github-release",
         "package": null,
-        "url": "https://github.com/kemiller2002/limen/releases/tag/v0.9.0"
+        "url": "https://github.com/kemiller2002/limen/releases/tag/v0.9.1"
       },
       "artifacts": [
         {
-          "name": "EchelonFoundry.Limen.Contract.0.9.0.nupkg",
+          "name": "EchelonFoundry.Limen.Contract.0.9.1.nupkg",
           "purpose": "package",
           "platform": null,
-          "sha256": "1db1ec2c19f45331b31fc0d13a876259e12efa4de7509f6ee4939567984c2817"
+          "sha256": "4d30d6e563b57163ff53a85a56537b924bbe757ae9b4e5ee36487d70613a73d2"
         },
         {
-          "name": "EchelonFoundry.Limen.Guest.0.9.0.nupkg",
+          "name": "EchelonFoundry.Limen.Guest.0.9.1.nupkg",
           "purpose": "package",
           "platform": null,
-          "sha256": "8d626c5c63d4695b866bcddc7893c7661fc495f307519d597f0e7199196be388"
+          "sha256": "58c3b32abc4ff8b0944c5c447ae74f0f971ec2885374dd5f8482acc4fa26993f"
         },
         {
-          "name": "EchelonFoundry.Limen.Routing.0.9.0.nupkg",
+          "name": "EchelonFoundry.Limen.Routing.0.9.1.nupkg",
           "purpose": "package",
           "platform": null,
-          "sha256": "278e3f221cd98aaec3bf0b3069bc222a1554eababaf66931e8baa6c2fb7561a0"
+          "sha256": "3aea16f67b43ef5edc2b7b55fea7b20f247d19d19ac5077064625b974ffb84ec"
         },
         {
-          "name": "EchelonFoundry.Limen.Store.0.9.0.nupkg",
+          "name": "EchelonFoundry.Limen.Store.0.9.1.nupkg",
           "purpose": "package",
           "platform": null,
-          "sha256": "ce71b5bbdc38704615c212b4a5955467598ed97c8d9982a9b8bac0b6b4b7bc8d"
+          "sha256": "816845b7aaf8578247e24fe92d6d02d500fa7ce762661fa5d8dffce949c1e696"
         },
         {
           "name": "checksums.txt",
           "purpose": "checksums",
           "platform": null,
-          "sha256": "91983b9587c4fdafc0aef079db8690ae0f31d9cde025fff0483b1c4515f44e35"
+          "sha256": "5a7b029750781c1dc0807c5d74f5289839ab0c56c9431017dfea39e122d33c9b"
         }
       ]
     },
@@ -674,29 +686,29 @@
       "systemId": "echelon-theme",
       "role": "project-binding",
       "required": false,
-      "version": "1.1.0",
+      "version": "1.1.3",
       "repository": "kemiller2002/echelon-design-system",
-      "tag": "v1.1.0",
-      "commit": "a03c5ac05d99c0bace43df35c90e74c3fe352d02",
+      "tag": "v1.1.3",
+      "commit": "ffcaf9a51823f5f68a2e3b9794152488d0dedf3b",
       "releaseStage": "stable",
       "lifecycleState": "active",
       "distributionClass": "web-package",
       "executable": null,
       "releaseManifest": {
         "schema": "echelon.release/v2",
-        "sha256": "7909ed0a38348327efd46ae4bdaf72d626550b46071e5d788a1e021bacc3d295"
+        "sha256": "581e7af5ebcf757e02087427870a5149c7f9c44de213f996017e4511aff9e8e2"
       },
       "distribution": {
         "mechanism": "github-release",
         "package": "@echelon-foundry/echelon-theme",
-        "url": "https://github.com/kemiller2002/echelon-design-system/releases/tag/v1.1.0"
+        "url": "https://github.com/kemiller2002/echelon-design-system/releases/tag/v1.1.3"
       },
       "artifacts": [
         {
-          "name": "echelon-foundry-echelon-theme-1.1.0.tgz",
+          "name": "echelon-foundry-echelon-theme-1.1.3.tgz",
           "purpose": "package",
           "platform": null,
-          "sha256": "e9360d743ad9e9a62abb3cf22d29bc8a26a4f9fd2b4980dd1d050c27937ec6bd"
+          "sha256": "997e4154c1560ea26153116ff99fd20519842714d7daecec2d4a494d5c1a0a00"
         },
         {
           "name": "ibm-plex-mono-OFL.txt",
@@ -720,7 +732,7 @@
           "name": "checksums.txt",
           "purpose": "checksums",
           "platform": null,
-          "sha256": "753cb364b9e4bdfca60ff5d32a5f4195ca1839c417cd205d86155d1233f733a9"
+          "sha256": "2a5deedcef33424045da56f129536bed4962889ab1dda3e4c8dd30e1dd7cf6d2"
         }
       ]
     }
@@ -732,12 +744,12 @@
       "host": {
         "systemId": "praxis",
         "range": "\u003E=3.17.0",
-        "selected": "3.26.0"
+        "selected": "3.27.1"
       },
       "requires": {
         "systemId": "dokimos",
         "range": "\u003E=0.7.0",
-        "selected": "0.11.1"
+        "selected": "0.13.0"
       }
     }
   ]

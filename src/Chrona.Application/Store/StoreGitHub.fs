@@ -32,8 +32,14 @@ let describeResolve =
 
 /// Arca's GitHub adapter, its requests sent as Limen Http requests, its waits
 /// as `limen.schedule` timeouts, its tokens from Fides. A 401 is reported to
-/// Fides, which then asks the person to sign in again.
-let gitHub (bridge: Bridge) (tokens: unit -> TokenProvider option) (unauthorized: unit -> Async<unit>) : Backend =
+/// Fides, which then asks the person to sign in again. `apiBase` is Fides'
+/// Arca gateway when the deployment signs in through the central authority:
+/// the same REST paths, carrying Fides' token instead of GitHub's.
+let gitHub (bridge: Bridge) (tokens: unit -> TokenProvider option) (apiBase: unit -> string option) (unauthorized: unit -> Async<unit>) : Backend =
+    let configure location =
+        let config = GitHubConfig.create location
+        apiBase () |> Option.fold (fun (config: GitHubConfig) gateway -> { config with ApiBase = gateway }) config
+
     let host: Host =
         { Send =
             fun authorized ->
@@ -81,12 +87,12 @@ let gitHub (bridge: Bridge) (tokens: unit -> TokenProvider option) (unauthorized
 
     { Connect =
         fun location ->
-            let github = GitHubStorage.connect host (GitHubConfig.create location)
+            let github = GitHubStorage.connect host (configure location)
             { Provider = github.Provider; PinAt = Some github.PinAt }
       Resolve =
         fun location ->
             async {
-                match! Conversation.run host (Arca.GitHub.Identity.resolve (GitHubConfig.create location)) with
+                match! Conversation.run host (Arca.GitHub.Identity.resolve (configure location)) with
                 | Ok snapshot -> return Ok snapshot
                 | Error error -> return Error(describeResolve error)
             } }

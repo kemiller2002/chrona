@@ -2,11 +2,12 @@
 # file are the unmodified release assets named here, each proven against the
 # Registry SHA-256. NuGet restores these ids only from this folder (NuGet.config).
 system fides
-version 0.2.0
+version 0.4.0
 repository kemiller2002/fides
-tag v0.2.0
-release-manifest sha256:0ef2204d8ec298e6d930ce11d66629794486a5e31367959d7f9dbd39468b6a2a
-package EchelonFoundry.Fides 0.2.0 EchelonFoundry.Fides.0.2.0.nupkg sha256:ee557e9285894d898f6a727b8ced968fc08c6f73bc8b3cc86bc5f5c669a31863 https://github.com/kemiller2002/fides/releases/download/v0.2.0/EchelonFoundry.Fides.0.2.0.nupkg
-package EchelonFoundry.Fides.Arca 0.2.0 EchelonFoundry.Fides.Arca.0.2.0.nupkg sha256:c7c8df26a47d49f0385d39f1614d03837671e7b6c071baa399cab910bb42b84b https://github.com/kemiller2002/fides/releases/download/v0.2.0/EchelonFoundry.Fides.Arca.0.2.0.nupkg
-package EchelonFoundry.Fides.Client 0.2.0 EchelonFoundry.Fides.Client.0.2.0.nupkg sha256:b65efb1357cd10fcf2d9a2e2080e24cb2f488c470ba8802e6d4a578628936e95 https://github.com/kemiller2002/fides/releases/download/v0.2.0/EchelonFoundry.Fides.Client.0.2.0.nupkg
-package EchelonFoundry.Fides.Hosting 0.2.0 EchelonFoundry.Fides.Hosting.0.2.0.nupkg sha256:53f8126e8b74002d71bd2ae539640951c5a103bcf2c6e17d33a527d75128f944 https://github.com/kemiller2002/fides/releases/download/v0.2.0/EchelonFoundry.Fides.Hosting.0.2.0.nupkg
+tag v0.4.0
+release-manifest sha256:927720f597a80020f7fa1ad7880baa7d616985466ef9edb9bb831de522d3a060
+package EchelonFoundry.Fides 0.4.0 EchelonFoundry.Fides.0.4.0.nupkg sha256:5f5ec1ea24a43f14b19bb6bf2d0f949d410cc630b9886a935d1318c0ab413cc0 https://github.com/kemiller2002/fides/releases/download/v0.4.0/EchelonFoundry.Fides.0.4.0.nupkg
+package EchelonFoundry.Fides.Arca 0.4.0 EchelonFoundry.Fides.Arca.0.4.0.nupkg sha256:648a24e8d40d53a4c3205d7792c1512be0676c3e480391e5e5043d4f2acd6747 https://github.com/kemiller2002/fides/releases/download/v0.4.0/EchelonFoundry.Fides.Arca.0.4.0.nupkg
+package EchelonFoundry.Fides.Authority 0.4.0 EchelonFoundry.Fides.Authority.0.4.0.nupkg sha256:d157528b850fc94647b9a91c102219312cf63d78c72dae4533aa0c5511c5e7af https://github.com/kemiller2002/fides/releases/download/v0.4.0/EchelonFoundry.Fides.Authority.0.4.0.nupkg
+package EchelonFoundry.Fides.Client 0.4.0 EchelonFoundry.Fides.Client.0.4.0.nupkg sha256:1fef89035fe9a1c89fbefd7e6b697d7a88ec9846901e4031f22d38677811b544 https://github.com/kemiller2002/fides/releases/download/v0.4.0/EchelonFoundry.Fides.Client.0.4.0.nupkg
+package EchelonFoundry.Fides.Hosting 0.4.0 EchelonFoundry.Fides.Hosting.0.4.0.nupkg sha256:e06076bb40652393790f93c8717b1d9bcb44adf863b8bb70567278d6a21c8009 https://github.com/kemiller2002/fides/releases/download/v0.4.0/EchelonFoundry.Fides.Hosting.0.4.0.nupkg

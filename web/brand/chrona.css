@@ -32,6 +32,12 @@
   --forma-color-status-warning: #775819;
   --forma-color-status-danger: #8c3529;
   --forma-color-status-info: #0b5f9e;
+  --forma-color-surface-raised: #f6f4f1;
+  --forma-color-surface-sunken: #f8f5ee;
+  --forma-color-surface-chrome: #23312e;
+  --forma-color-text-on-chrome: #f8f5ee;
+  --forma-elevation-1: 0px 1px 2px 0px rgb(22 22 22 / 0.08), 0px 8px 24px -8px rgb(22 22 22 / 0.08);
+  --forma-elevation-2: 0px 2px 4px 0px rgb(22 22 22 / 0.08), 0px 16px 40px -12px rgb(22 22 22 / 0.18);
 }
   [data-forma-theme="light"] [data-forma-brand="chrona"], [data-forma-brand="chrona"][data-forma-theme="light"] {
   --forma-color-text-primary: #1f2826;
@@ -59,6 +65,12 @@
   --forma-color-status-warning: #775819;
   --forma-color-status-danger: #8c3529;
   --forma-color-status-info: #0b5f9e;
+  --forma-color-surface-raised: #f6f4f1;
+  --forma-color-surface-sunken: #f8f5ee;
+  --forma-color-surface-chrome: #23312e;
+  --forma-color-text-on-chrome: #f8f5ee;
+  --forma-elevation-1: 0px 1px 2px 0px rgb(22 22 22 / 0.08), 0px 8px 24px -8px rgb(22 22 22 / 0.08);
+  --forma-elevation-2: 0px 2px 4px 0px rgb(22 22 22 / 0.08), 0px 16px 40px -12px rgb(22 22 22 / 0.18);
 }
   [data-forma-theme="dark"] [data-forma-brand="chrona"], [data-forma-brand="chrona"][data-forma-theme="dark"] {
   --forma-color-text-primary: #f1eee6;
@@ -86,6 +98,12 @@
   --forma-color-status-warning: #d2ad60;
   --forma-color-status-danger: #f1a18f;
   --forma-color-status-info: #78c8ff;
+  --forma-color-surface-raised: #18201e;
+  --forma-color-surface-sunken: #1b2421;
+  --forma-color-surface-chrome: #192824;
+  --forma-color-text-on-chrome: #f1eee6;
+  --forma-elevation-1: 0px 1px 2px 0px rgb(0 0 0 / 0.4), 0px 8px 24px -8px rgb(0 0 0 / 0.32);
+  --forma-elevation-2: 0px 2px 4px 0px rgb(0 0 0 / 0.45), 0px 16px 40px -12px rgb(0 0 0 / 0.5);
 }
   @media (prefers-color-scheme: dark) {
     :root:not([data-forma-theme]) [data-forma-brand="chrona"]:not([data-forma-theme]), :root[data-forma-brand="chrona"]:not([data-forma-theme]) {
@@ -114,6 +132,12 @@
   --forma-color-status-warning: #d2ad60;
   --forma-color-status-danger: #f1a18f;
   --forma-color-status-info: #78c8ff;
+  --forma-color-surface-raised: #18201e;
+  --forma-color-surface-sunken: #1b2421;
+  --forma-color-surface-chrome: #192824;
+  --forma-color-text-on-chrome: #f1eee6;
+  --forma-elevation-1: 0px 1px 2px 0px rgb(0 0 0 / 0.4), 0px 8px 24px -8px rgb(0 0 0 / 0.32);
+  --forma-elevation-2: 0px 2px 4px 0px rgb(0 0 0 / 0.45), 0px 16px 40px -12px rgb(0 0 0 / 0.5);
 }
   }
 }

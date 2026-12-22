@@ -6,11 +6,11 @@
 
   <ItemGroup>
     <!-- EchelonFoundry.Aegis.Core requires FSharp.Core >= 10.1.400 and the
-         Fides packages >= 10.1.401. The F# SDK
+         Fides 0.4.0 packages >= 10.1.405. The F# SDK
          would otherwise inject an older FSharp.Core implicitly and NuGet would
          report a downgrade, so the version is pinned here and the implicit
          reference is disabled in Directory.Build.props. -->
-    <PackageVersion Include="FSharp.Core" Version="10.1.401" />
+    <PackageVersion Include="FSharp.Core" Version="10.1.405" />
     <PackageVersion Include="EchelonFoundry.Aegis.Core" Version="2.0.2" />
     <!-- Arca 0.3.0: attested GitHub release assets in vendor/nuget, installed
          and proven by Conditor (conditor.json, vendor/nuget/arca.lock). -->
@@ -31,14 +31,14 @@
          the same way (vendor/nuget/limen-fsharp.lock): the URL-state
          semantics Chrona's places are a codec over (CHX-460,
          DF-CHRONA-2026-0007). -->
-    <PackageVersion Include="EchelonFoundry.Limen.Routing" Version="0.9.0" />
+    <PackageVersion Include="EchelonFoundry.Limen.Routing" Version="0.9.1" />
     <!-- Arca's offline queue in IndexedDB and its read cache over Limen's
          store pack (WI-0059, WI-0057). Arca.Limen asks for Limen.Store and
          Limen.Contract 0.8.0 or later; Chrona holds 0.9.0 (limen-fsharp),
          pinned here so restore takes exactly that. -->
     <PackageVersion Include="EchelonFoundry.Arca.Limen" Version="0.7.1" />
-    <PackageVersion Include="EchelonFoundry.Limen.Store" Version="0.9.0" />
-    <PackageVersion Include="EchelonFoundry.Limen.Contract" Version="0.9.0" />
+    <PackageVersion Include="EchelonFoundry.Limen.Store" Version="0.9.1" />
+    <PackageVersion Include="EchelonFoundry.Limen.Contract" Version="0.9.1" />
   </ItemGroup>
 
   <ItemGroup Label="Test">

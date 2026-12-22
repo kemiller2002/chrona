@@ -4,6 +4,11 @@
 # for the version this project pins is installed side by side under
 # $ECHELON_HOME (default ~/.echelon) on first use, checksum-verified by the
 # installer, without changing which version your global commands run.
+#
+# Downloads retry transient failures with exponential backoff and then fail
+# clearly. PRAXIS_DOWNLOAD_ATTEMPTS (default 5) and
+# PRAXIS_DOWNLOAD_RETRY_DELAY (whole seconds, default 2, doubled per retry)
+# tune that; they never relax the installer's checksum verification.
 set -eu
 
 project_root="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -25,13 +30,47 @@ case "$version" in
     ;;
 esac
 
+# Downloads $1 to $2, retrying any failure with exponential backoff. Written
+# as a loop rather than `curl --retry-all-errors`, which older curl releases
+# lack.
+fetch() {
+  attempts="${PRAXIS_DOWNLOAD_ATTEMPTS:-5}"
+  delay="${PRAXIS_DOWNLOAD_RETRY_DELAY:-2}"
+  case "$attempts" in ''|*[!0-9]*|0) attempts=5 ;; esac
+  case "$delay" in ''|*[!0-9]*) delay=2 ;; esac
+  attempt=1
+  while :; do
+    if curl -fsSL --connect-timeout 20 --max-time 600 "$1" -o "$2"; then
+      return 0
+    fi
+    if [ "$attempt" -ge "$attempts" ]; then
+      printf '%s\n' "./praxis: could not download $1 after $attempt attempt(s); Praxis $version was not installed. Re-run once the network recovers." >&2
+      return 1
+    fi
+    printf '%s\n' "./praxis: download attempt $attempt of $attempts failed; retrying in ${delay}s." >&2
+    sleep "$delay"
+    delay=$((delay * 2))
+    attempt=$((attempt + 1))
+  done
+}
+
 praxis="$home_dir/tools/praxis/$version/praxis"
 
 if [ ! -x "$praxis" ]; then
   command -v curl >/dev/null 2>&1 || { printf '%s\n' "./praxis: curl is required to install Praxis $version." >&2; exit 1; }
   installer="${PRAXIS_INSTALLER_URL:-https://raw.githubusercontent.com/kemiller2002/praxis/main/scripts/install-native.sh}"
   printf '%s\n' "./praxis: installing Praxis $version into $home_dir" >&2
-  curl -fsSL "$installer" | sh -s -- --version "$version" --install-base "$home_dir" --no-activate >&2
+  # Download to a file first: piping curl into sh exits 0 when the download
+  # fails, hiding the failure until the later exec.
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/praxis-launcher.XXXXXX")"
+  trap 'rm -rf "$scratch"' EXIT HUP INT TERM
+  fetch "$installer" "$scratch/install-native.sh" || exit 1
+  sh "$scratch/install-native.sh" --version "$version" --install-base "$home_dir" --no-activate >&2 || {
+    printf '%s\n' "./praxis: installing Praxis $version failed." >&2
+    exit 1
+  }
+  rm -rf "$scratch"
+  trap - EXIT HUP INT TERM
 fi
 
 exec "$praxis" "$@"

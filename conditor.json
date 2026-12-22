@@ -4,7 +4,7 @@
   "registryAuthority": {
     "kind": "resolved-release-set",
     "path": ".conditor/authority/resolved-release-set.json",
-    "sha256": "4851c24d52cf3a7ef6dd2ccec26ef7a97c769dd06076b51dfede387c5a8cf8c9"
+    "sha256": "d47e562690f361ef023a080bf527c225c487929c7ec5fe1974efb5ef8a8ca35d"
   },
   "components": [
     {
@@ -14,7 +14,7 @@
     },
     {
       "id": "praxis",
-      "version": "3.26.0",
+      "version": "3.27.1",
       "required": true
     },
     {
@@ -29,7 +29,7 @@
     },
     {
       "id": "fides",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "required": true
     },
     {
@@ -39,17 +39,17 @@
     },
     {
       "id": "limen-fsharp",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "required": true
     },
     {
       "id": "forma",
-      "version": "1.0.1",
+      "version": "1.3.1",
       "required": true
     },
     {
       "id": "folio",
-      "version": "0.4.1",
+      "version": "0.4.3",
       "required": true
     },
     {

@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "tool": "ros",
   "package": "@echelon-foundry/repository-operating-system",
-  "installedVersion": "3.26.0",
+  "installedVersion": "3.27.1",
   "configurationVersion": 1,
   "profile": "greenfield",
   "managedArtifacts": [
     {
       "path": ".echelon/toolchain.json",
       "ownership": "shared",
-      "sha256": "9d377f9ad726dba43521deb8a56348f466b334e703648f43a7c28b180ba18e1a"
+      "sha256": "c85adbeaf24ef5c6d1948be3f4cd2b65868eec69110fcf87a2f5a396a39e06fe"
     },
     {
       "path": ".editorconfig",
@@ -59,7 +59,7 @@
     {
       "path": "HANDOFF.md",
       "ownership": "shared",
-      "sha256": "d61967e26da84dfe9ec1da5f98b7dfd1170b5b7766c3665901a4ba625a934efd"
+      "sha256": "4b3d14d1b6c3df9316e13d46d64fb99b8905068dc1f2450d927a0033cb304166"
     },
     {
       "path": "PROJECT-CHARTER.md",
@@ -79,7 +79,7 @@
     {
       "path": "context/CURRENT-STATE.md",
       "ownership": "shared",
-      "sha256": "76fb24b35a5c3ee56abcca3aaf7a94dda5c64e64e72aa3633ad46662c079ee09"
+      "sha256": "a50a93c2edafdbc28f575886fc67d33ab6cde6865c03d1696cb20a2cee71ddd5"
     },
     {
       "path": "context/DECISIONS.md",
@@ -149,12 +149,12 @@
     {
       "path": "docs/development-telemetry.md",
       "ownership": "tool-owned",
-      "sha256": "20d9963340a4e84324f194e9137aaae036b2901eb362bd2e24931f34cca4b4a2"
+      "sha256": "33f4c92d578a2ce92e574695df4b2a91601d06a626e0eb8d7be501f3b3ecd109"
     },
     {
       "path": "docs/fallback-reconciliation.md",
       "ownership": "tool-owned",
-      "sha256": "a46c5b26570db4d97a3aa0a43073374aa3b80461a647d4feefd4c05edc627617"
+      "sha256": "2fca6dd210843d9e0c8b5e747b12a2f4bdcf49126a941e7e75f801c5a1356d11"
     },
     {
       "path": "docs/ordo-observation.md",
@@ -169,7 +169,7 @@
     {
       "path": "docs/remote-protocol.md",
       "ownership": "tool-owned",
-      "sha256": "63ccb4709b53435e318efef02c0542041bfd9b75ec23a040b0173642afc9473c"
+      "sha256": "b69044badecae1a06d262165e90f3b0182f1133cbd3574e7c1f3e5d77266bbcf"
     },
     {
       "path": "docs/work-adapter-contract.md",
@@ -179,7 +179,7 @@
     {
       "path": "docs/work-protocol.md",
       "ownership": "tool-owned",
-      "sha256": "99586494359880e329a38d0f19944c645ef5aa80e6a24e485e194d28e777fc04"
+      "sha256": "43ba47f8de7d895c61e0374e01e6482b20876a91f46ed1c80e738e6697c1cadc"
     },
     {
       "path": "framework/REP-SPECIFICATION.md",
@@ -254,7 +254,7 @@
     {
       "path": "praxis",
       "ownership": "tool-owned",
-      "sha256": "8aafe1ef4329c3bd262bf58b015e91225370867cb180593050422d693c4a7598"
+      "sha256": "1418329775fc03c7c7e01790378b9405c89682233c1e39901cbd07a842a7cefd"
     },
     {
       "path": "praxis.cmd",
@@ -264,12 +264,12 @@
     {
       "path": "praxis.ps1",
       "ownership": "tool-owned",
-      "sha256": "5602074990b3133a8825dcfff01b36ef415db8ea538cbc6a53d304741eb6a9b3"
+      "sha256": "b814c7796cca9b9d73db8757bff06487f964b914d7bde76ac16da6c34ca9e3e8"
     },
     {
       "path": "registries/decisions.json",
       "ownership": "generated",
-      "sha256": "8aaebf0dd08b8d1e78554cbcabeeb294b84da317a0ea202808bfd377105144d2"
+      "sha256": "58d5ac112faa165d53c8cd661b79fd8298d5c28a33e900c7fc4617ac88156ed6"
     },
     {
       "path": "registries/evidence.json",

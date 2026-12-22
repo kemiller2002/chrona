@@ -2,11 +2,11 @@
 # file are the unmodified release assets named here, each proven against the
 # Registry SHA-256. NuGet restores these ids only from this folder (NuGet.config).
 system limen-fsharp
-version 0.9.0
+version 0.9.1
 repository kemiller2002/limen
-tag v0.9.0
-release-manifest sha256:d8aec120fdaff6bb2a9dcd6e4d79b8a92d69f8cc0227de1c6b7166c6c3b8ce3a
-package EchelonFoundry.Limen.Contract 0.9.0 EchelonFoundry.Limen.Contract.0.9.0.nupkg sha256:1db1ec2c19f45331b31fc0d13a876259e12efa4de7509f6ee4939567984c2817 https://github.com/kemiller2002/limen/releases/download/v0.9.0/EchelonFoundry.Limen.Contract.0.9.0.nupkg
-package EchelonFoundry.Limen.Guest 0.9.0 EchelonFoundry.Limen.Guest.0.9.0.nupkg sha256:8d626c5c63d4695b866bcddc7893c7661fc495f307519d597f0e7199196be388 https://github.com/kemiller2002/limen/releases/download/v0.9.0/EchelonFoundry.Limen.Guest.0.9.0.nupkg
-package EchelonFoundry.Limen.Routing 0.9.0 EchelonFoundry.Limen.Routing.0.9.0.nupkg sha256:278e3f221cd98aaec3bf0b3069bc222a1554eababaf66931e8baa6c2fb7561a0 https://github.com/kemiller2002/limen/releases/download/v0.9.0/EchelonFoundry.Limen.Routing.0.9.0.nupkg
-package EchelonFoundry.Limen.Store 0.9.0 EchelonFoundry.Limen.Store.0.9.0.nupkg sha256:ce71b5bbdc38704615c212b4a5955467598ed97c8d9982a9b8bac0b6b4b7bc8d https://github.com/kemiller2002/limen/releases/download/v0.9.0/EchelonFoundry.Limen.Store.0.9.0.nupkg
+tag v0.9.1
+release-manifest sha256:c16f68bb8338a008f304f8ad110e3434dc3d4e9e12fa27ff07676182c7a486ca
+package EchelonFoundry.Limen.Contract 0.9.1 EchelonFoundry.Limen.Contract.0.9.1.nupkg sha256:4d30d6e563b57163ff53a85a56537b924bbe757ae9b4e5ee36487d70613a73d2 https://github.com/kemiller2002/limen/releases/download/v0.9.1/EchelonFoundry.Limen.Contract.0.9.1.nupkg
+package EchelonFoundry.Limen.Guest 0.9.1 EchelonFoundry.Limen.Guest.0.9.1.nupkg sha256:58c3b32abc4ff8b0944c5c447ae74f0f971ec2885374dd5f8482acc4fa26993f https://github.com/kemiller2002/limen/releases/download/v0.9.1/EchelonFoundry.Limen.Guest.0.9.1.nupkg
+package EchelonFoundry.Limen.Routing 0.9.1 EchelonFoundry.Limen.Routing.0.9.1.nupkg sha256:3aea16f67b43ef5edc2b7b55fea7b20f247d19d19ac5077064625b974ffb84ec https://github.com/kemiller2002/limen/releases/download/v0.9.1/EchelonFoundry.Limen.Routing.0.9.1.nupkg
+package EchelonFoundry.Limen.Store 0.9.1 EchelonFoundry.Limen.Store.0.9.1.nupkg sha256:816845b7aaf8578247e24fe92d6d02d500fa7ce762661fa5d8dffce949c1e696 https://github.com/kemiller2002/limen/releases/download/v0.9.1/EchelonFoundry.Limen.Store.0.9.1.nupkg

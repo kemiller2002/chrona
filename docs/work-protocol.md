@@ -31,7 +31,7 @@ For substantial execution, record meaningful plan units with `./praxis step begi
 
 `.ros/context/current.json` is local work context. Its `actor` field is the last actor to transition work. It is not provenance and is never used to attribute anything. `.ros/events/events.jsonl` contains small immutable, idempotently identified semantic events and durable file attribution. Each work event carries `actor`, the structured identity of the process that performed the transition (`kind`, `id`, and `provider`/`model`/`runtime` when applicable). Praxis resolves it the same way it resolves the execution's identity and never inherits it from stored context. `./praxis provenance record` appends `artifact.contributed` events. Each one records the actor, the execution, the operation, the reason, the evidence, lineage, and the before/after content digests of the attributed artifact. See `agent-provenance.md`. `.ros/telemetry/executions/` contains per-execution observations linked from work context and events. These files do not replace the external work item.
 
-Completion validates configured evidence types and paths before changing state. `./praxis validate` rejects meaningful dirty paths when enforcement is enabled and neither active context nor a completed event attributes them. Committed changes that were made without an active work item are repaired with `./praxis work reconcile` (see "Post-hoc attribution reconciliation" below), never by touching files. CI is the authoritative enforcement boundary; hooks are optional convenience.
+Completion validates configured evidence types and paths before changing state. A `tests` evidence file that is a machine-readable test report (a VSTest `.trx`, or JUnit XML in a `.xml` file) must not contradict the completion it is offered for: a report that records a failed, errored, timed-out or aborted test, or no passing test, is refused, and so is a TRX whose run finished before the item's first `work.started` event (stale evidence). The refusal exits `1` with `ERROR tests evidence 'PATH' refuted: REASON` and changes nothing. Any other `tests` file keeps its existing meaning: an attestation that the evidence exists, not a proof of behaviour. `./praxis validate` also reports a live work item whose `complete` or `abandoned` state the event log never recorded (no `work.completed` / `work.abandoned` event for it): a terminal state is reached only through a transition, never by editing `.ros/context/current.json`. `./praxis validate` rejects meaningful dirty paths when enforcement is enabled and neither active context nor a completed event attributes them. Committed changes that were made without an active work item are repaired with `./praxis work reconcile` (see "Post-hoc attribution reconciliation" below), never by touching files. CI is the authoritative enforcement boundary; hooks are optional convenience.
 
 When the Praxis executable genuinely cannot run, an agent may write the approved runtime-free envelope and let `./praxis reconcile --envelope FILE` enter the same planners and canonical stores. The envelope is proposed input, not state; do not edit `.ros` files directly. See [`fallback-reconciliation.md`](fallback-reconciliation.md). This is distinct from `work reconcile`, which repairs Git attribution after work was committed without an active work item.
 
@@ -68,7 +68,7 @@ changes exist on a branch whose name is not the ID of a work item in the work
 context, so each work item runs on a branch named for its ID (DER-01 of
 `requirements/PRAXIS-DUAL-ENTRY-RECONCILIATION.md`). Pull-request CI uses
 `GITHUB_HEAD_REF`; a detached HEAD with meaningful work fails. See
-[`identity.md`](https://github.com/kemiller2002/praxis/blob/v3.26.0/docs/identity.md#branch-policy-der-01).
+[`identity.md`](https://github.com/kemiller2002/praxis/blob/v3.27.1/docs/identity.md#branch-policy-der-01).
 
 ## Quality evidence at completion
 
@@ -198,7 +198,9 @@ Completion readiness has six independent facets, each `satisfied`,
 `not-satisfied`, `unavailable` or `not-required`:
 
 - `implementation-complete` / `behavior-verified`: the `implementation` /
-  `tests` evidence was supplied (an attestation, not a proof).
+  `tests` evidence was supplied (an attestation, not a proof; a test report
+  offered as `tests` evidence is refused before the gate when it records
+  failures, no passing test, or a run older than the work item, see above).
 - `architecture-verified`: satisfied only when Dokimos reports `pass` (a
   regression fully covered by valid exceptions is already a `pass` in
   Dokimos's own verdict) and Ordo does not recommend `require-design-review`
@@ -326,7 +328,7 @@ worked on its own ref. Integration follows this policy (`RQ-ROS-2026-A036`):
 3. **Implement independently** on the stream's ref, within its ownership.
 4. **Verify locally.** Run the stream's required tests, then record a
    verified completion (`work complete-verified`, see
-   [`work-claims.md`](https://github.com/kemiller2002/praxis/blob/v3.26.0/docs/work-claims.md)).
+   [`work-claims.md`](https://github.com/kemiller2002/praxis/blob/v3.27.1/docs/work-claims.md)).
 5. **Integrate in dependency order.** Producers merge before consumers.
    Before each merge, check the stream against the target and its siblings.
 6. **Run targeted integration tests** for the interfaces the merge touched,
@@ -338,7 +340,7 @@ worked on its own ref. Integration follows this policy (`RQ-ROS-2026-A036`):
 
 The contract is the `integration` member of `ros.json`
 (`praxis.integration-contract/1`, schema
-[`schemas/praxis-integration-contract.schema.json`](https://github.com/kemiller2002/praxis/blob/v3.26.0/schemas/praxis-integration-contract.schema.json)):
+[`schemas/praxis-integration-contract.schema.json`](https://github.com/kemiller2002/praxis/blob/v3.27.1/schemas/praxis-integration-contract.schema.json)):
 
 ```json
 {
@@ -855,8 +857,12 @@ When two branches each capture backlog rows, `queue.json` and `queue.md`
 conflict in Git. Do not take one side's queue, which drops the other
 branch's rows, and do not hand-edit them: run `./praxis work history merge`
 (preview) and `--apply`, which merges the queue by row ID together with the
-conflicted native history and regenerates `queue.md`. See
-[native history reconciliation](https://github.com/kemiller2002/praxis/blob/v3.26.0/docs/work-history-merge.md#backlog-queue).
+native history and regenerates `queue.md`. See
+[native history reconciliation](https://github.com/kemiller2002/praxis/blob/v3.27.1/docs/work-history-merge.md#backlog-queue).
+Generated IDs skip IDs already taken at `$ROS_BASE_REF` and the fetched
+upstream, and `ROS_BASE_REF=origin/main ./praxis validate` reports a work-item
+ID this branch and the base ref each created for different records
+([ID collisions](https://github.com/kemiller2002/praxis/blob/v3.27.1/docs/work-history-merge.md#work-item-id-collisions)).
 
 The backlog is **not** a second work-item authority. `work start` requires
 `ready`, then delegates directly to the existing `begin` transition above --

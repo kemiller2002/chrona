@@ -35,7 +35,9 @@
     <Compile Include="PersistenceChangeTests.fs" />
     <Compile Include="PersistenceReconcileTests.fs" />
     <Compile Include="PersistenceDerivedTests.fs" />
+    <Compile Include="SignInFixture.fs" />
     <Compile Include="SignInTests.fs" />
+    <Compile Include="CentralSignInTests.fs" />
     <Compile Include="AccessTests.fs" />
     <Compile Include="InTurnTests.fs" />
     <Compile Include="StoreBrowserFixture.fs" />

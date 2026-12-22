@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "repository": "chrona",
-  "nextSeq": 92,
+  "nextSeq": 93,
   "items": [
     {
       "id": "WI-0001",
@@ -2028,6 +2028,27 @@
       "attachments": [],
       "createdAt": "2026-11-30T09:44:18.450Z",
       "updatedAt": "2026-11-30T09:44:18.450Z",
+      "createdBy": "unknown",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "anthropic/claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
+    },
+    {
+      "id": "WI-0092",
+      "title": "Sign in through the Fides central authority and reach GitHub through its Arca gateway (Fides 0.4.0, DF-FIDES-2026-0020)",
+      "description": null,
+      "tags": [],
+      "priority": "medium",
+      "status": "ready",
+      "attachments": [],
+      "createdAt": "2026-12-22T17:14:16.000Z",
+      "updatedAt": "2026-12-22T17:14:20.000Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",

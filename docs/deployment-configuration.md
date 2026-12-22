@@ -73,6 +73,15 @@ provenance:
         model: unknown
         runtime: claude-code
       reason: "Deep links on the Pages site and the sign-in return target (WI-0071)"
+    EXE-20261222T171422547Z-1d74b590:
+      operations: [modified]
+      at: 2026-12-22T17:14:38.000Z
+      actor:
+        kind: agent
+        id: anthropic/claude-code
+        provider: anthropic
+        model: unknown
+        runtime: claude-code
 ---
 
 # Configuring a Chrona deployment
@@ -122,6 +131,31 @@ The repository's copy is a local deployment; a deployment replaces it.
 
 A `location` needs `identity` (someone signed in must write the data) and at
 least one organization; organization ids are unique.
+
+**Signing in through Fides' central authority** (Fides 0.4.0, WI-0092).
+Instead of an exchange, `identity` may name the authority:
+
+```json
+"identity": { "authority": "https://fides.acme.example", "clientId": "chrona",
+              "redirectUri": "https://chrona.acme.example/" }
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `identity.authority` | yes | The central authority's origin (its OpenID Connect issuer): https, no path. |
+| `identity.clientId` | yes | Chrona's client id as registered with the authority. Not a GitHub client id. |
+| `identity.redirectUri` | yes | The page the authority returns to, exactly as registered with it. |
+
+The two forms do not mix. With the authority, the page holds Fides' tokens
+only: the person signs in at the authority (which signs them in at GitHub
+through the environment's one GitHub App), and every GitHub request Chrona
+makes goes to `<authority>/arca`, which allows only the repositories and
+actions registered for Chrona and calls GitHub as the signed-in person. The
+data repositories named by `location` must be listed for the `chrona` client
+in the authority's configuration (Fides `docs/hosting/AWS-AUTHORITY.md`). The
+policy's `connect-src` then needs the authority's origin only, not
+`https://api.github.com`. This path is verified against test doubles only; no
+live authority exists yet.
 
 The document is closed: a field Chrona does not define is refused. Every
 address must be https; plain http is accepted only for `localhost`,

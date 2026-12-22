@@ -206,8 +206,9 @@ let ``records edited outside Chrona are held and reported when the records open`
 
 // ---- The GitHub backend's transport ------------------------------------------------------
 
-[<Fact>]
-let ``the GitHub backend sends its requests through the bridge with Fides' token, and reads the repository's visibility`` () =
+/// Resolves a location through the GitHub backend and checks every request
+/// went to `root` with Fides' token.
+let private resolvesThrough (gateway: string option) (root: string) =
     let bridge = Bridge.Bridge()
     let token = AccessToken.create "gho_STORETESTTOKEN0123456789" |> ok
     let mutable unauthorized = 0
@@ -216,6 +217,7 @@ let ``the GitHub backend sends its requests through the bridge with Fides' token
         StoreGitHub.gitHub
             bridge
             (fun () -> Some(fun () -> async.Return(Ok token)))
+            (fun () -> gateway)
             (fun () ->
                 async {
                     unauthorized <- unauthorized + 1
@@ -231,11 +233,11 @@ let ``the GitHub backend sends its requests through the bridge with Fides' token
 
     let answers =
         dict
-            [ "https://api.github.com/user", """{"id":583231,"login":"octocat","type":"User"}"""
-              "https://api.github.com/repos/acme/chrona-data",
+            [ root + "/user", """{"id":583231,"login":"octocat","type":"User"}"""
+              root + "/repos/acme/chrona-data",
               """{"id":1,"node_id":"R_1","name":"chrona-data","full_name":"acme/chrona-data","owner":{"login":"acme"},"private":false,"visibility":"public","archived":false,"permissions":{"pull":true,"push":true,"admin":false}}"""
-              "https://api.github.com/repos/acme/chrona-data/branches/main", """{"name":"main"}"""
-              "https://api.github.com/repos/acme/chrona-data/rules/branches/main", "[]" ]
+              root + "/repos/acme/chrona-data/branches/main", """{"name":"main"}"""
+              root + "/repos/acme/chrona-data/rules/branches/main", "[]" ]
 
     let mutable sent = []
 
@@ -272,3 +274,11 @@ let ``the GitHub backend sends its requests through the bridge with Fides' token
     )
 
     Assert.Equal(0, unauthorized)
+
+[<Fact>]
+let ``the GitHub backend sends its requests through the bridge with Fides' token, and reads the repository's visibility`` () =
+    resolvesThrough None "https://api.github.com"
+
+[<Fact>]
+let ``a deployment on the central authority sends every GitHub request to Fides' gateway instead`` () =
+    resolvesThrough (Some "https://fides.test/arca") "https://fides.test/arca"

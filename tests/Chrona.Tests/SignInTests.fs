@@ -214,6 +214,8 @@ let ``a deployment whose configuration cannot be used says so and runs nothing``
 let private accessToken = "gho_CHRONATESTACCESSTOKEN0123456789"
 let private refreshToken = "ghr_CHRONATESTREFRESHTOKEN0123456789"
 
+let private centralAccessToken = "fides.access.token-for-chrona"
+
 /// A browser tab and the exchange behind it: answers every request Chrona's
 /// application makes, recording what it was asked.
 type private Browser(clock: DateTimeOffset ref) =
@@ -245,6 +247,21 @@ type private Browser(clock: DateTimeOffset ref) =
                   at (TimeSpan.FromDays 180.0)
                   "\",\"identity\":{\"provider\":\"github\",\"subject\":\"583231\",\"login\":\"octocat\",\"name\":\"The Octocat\"}}" ]
         | "https://fides.test/v1/token" -> 400, """{"error":"code_rejected"}"""
+        // Fides' central authority (OpenID Connect token endpoint): Fides'
+        // own tokens, never GitHub's.
+        | "https://fides.test/oauth2/token" when body.Contains "code=good-code" && body.Contains "grant_type=authorization_code" ->
+            let nonce = (AppProtocol.queryPairs (Uri(Seq.last this.Left)).Query |> Map.ofList)["nonce"]
+            let encoded (text: string) = Convert.ToBase64String(Text.Encoding.UTF8.GetBytes text).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+            let expires = clock.Value.AddMinutes(5.0).ToUnixTimeSeconds()
+
+            let claims =
+                $"""{{"iss":"https://fides.test","aud":"chrona","sub":"github:583231","exp":{expires},"nonce":"{nonce}","preferred_username":"octocat","name":"The Octocat"}}"""
+
+            let idToken = String.concat "." [ encoded """{"alg":"RS256","typ":"JWT"}"""; encoded claims; "c2lnbmF0dXJl" ]
+
+            200,
+            $"""{{"access_token":"{centralAccessToken}","token_type":"Bearer","expires_in":300,"refresh_token":"fides-refresh-1","refresh_expires_at":{clock.Value.AddHours(8.0).ToUnixTimeSeconds()},"id_token":"{idToken}"}}"""
+        | "https://fides.test/oauth2/token" -> 400, """{"error":"invalid_grant"}"""
         | "https://fides.test/v1/revoke" -> 204, ""
         | _ -> 404, """{"error":"not_found"}"""
 
@@ -495,3 +512,105 @@ let ``a local deployment needs no sign-in`` () =
     Assert.True(viewFlag "shellVisible" page)
     Assert.True(viewFlag "accountLocal" page)
     Assert.Empty(browser.Posts)
+
+// ---- Sign-in through Fides' central authority (WI-0092) --------------------------------
+
+let private centralSection =
+    """{"authority":"https://fides.test","clientId":"chrona","redirectUri":"http://127.0.0.1:4321/web/index.html"}"""
+
+[<Fact>]
+let ``a deployment may name Fides' central authority instead of an exchange`` () =
+    let config = Deployment.parse (configured centralSection) |> Result.defaultWith (fun e -> failwith $"{e}")
+
+    match config.Identity with
+    | Some identity ->
+        Assert.Equal(Deployment.CentralAuthority, identity.Service)
+        Assert.Equal("https://fides.test", identity.Exchange)
+        Assert.Equal("chrona", identity.ClientId)
+        Assert.Equal("github", identity.Provider)
+        Assert.Equal(Some "https://fides.test/arca", Identity.apiBase identity)
+    | None -> failwith "no identity"
+
+    // The exchange form is unchanged, and sends Arca to GitHub itself.
+    match (Deployment.parse signInConfiguration |> Result.defaultWith (fun e -> failwith $"{e}")).Identity with
+    | Some identity ->
+        Assert.Equal(Deployment.DirectExchange, identity.Service)
+        Assert.Equal(None, Identity.apiBase identity)
+    | None -> failwith "no identity"
+
+    let refused identity = configured identity |> Deployment.parse |> codeOf
+    let invalid = "CHRONA.STORAGE.INVALID_CONFIGURATION"
+    // The two forms do not mix, the authority is an https origin, and there is no place for a secret.
+    Assert.Equal(invalid, refused (centralSection.Replace("{", """{"exchange":"https://fides.test",""")))
+    Assert.Equal(invalid, refused (centralSection.Replace("{", """{"provider":"github",""")))
+    Assert.Equal(invalid, refused (centralSection.Replace("https://fides.test", "http://fides.example.com")))
+    Assert.Equal(invalid, refused (centralSection.Replace("https://fides.test", "https://fides.test/oauth2")))
+    Assert.Equal(invalid, refused (centralSection.Replace("{", """{"clientSecret":"s3cret",""")))
+    Assert.Equal(invalid, refused (centralSection.Replace("\"chrona\"", "\"\"")))
+
+[<Fact>]
+let ``a person signs in through the central authority, and no GitHub credential reaches the page`` () =
+    let _, aegis = collector ()
+    let clock = ref start
+    let browser = Browser(clock)
+    browser.Configuration <- configured centralSection
+
+    let first = envFor clock
+    let opened = pump aegis first browser AppState.initial (initialize "")
+    Assert.True(viewFlag "screenSignIn" opened)
+    Assert.Equal(Some "https://fides.test/arca", first.Identity.ApiBase())
+    let chosen = pump aegis first browser opened.State (event "signInRetention" "tab")
+    pump aegis first browser chosen.State (event "signIn" "") |> ignore
+
+    // The page leaves for the authority, not for GitHub, as the registered client.
+    let authorize = Uri(Seq.exactlyOne browser.Left)
+    Assert.Equal("https://fides.test/oauth2/authorize", authorize.GetLeftPart UriPartial.Path)
+    let query = AppProtocol.queryPairs authorize.Query |> Map.ofList
+    Assert.Equal("chrona", query["client_id"])
+    Assert.Equal("code", query["response_type"])
+    Assert.Equal("S256", query["code_challenge_method"])
+    Assert.Equal("http://127.0.0.1:4321/web/index.html", query["redirect_uri"])
+
+    let second = envFor clock
+    let state = Uri.EscapeDataString query["state"]
+    let page = pump aegis second browser AppState.initial (initialize $"?code=good-code&state={state}&iss=https%%3A%%2F%%2Ffides.test")
+
+    Assert.True(viewFlag "shellVisible" page)
+    Assert.Equal("octocat", viewText "accountLogin" page)
+    // The same actor as through the exchange: GitHub's stable id.
+    Assert.Equal("github:583231", page.State.Model.Value.Session.ActorId)
+    // One form-encoded exchange at the authority, carrying the PKCE verifier.
+    let url, body = Seq.exactlyOne browser.Posts
+    Assert.Equal("https://fides.test/oauth2/token", url)
+    Assert.Contains("code_verifier=", body)
+    Assert.Contains("client_id=chrona", body)
+
+    // Arca is given Fides' token and the gateway, never a GitHub token.
+    Assert.Equal(Some "https://fides.test/arca", second.Identity.ApiBase())
+
+    match second.Identity.TokenProvider() with
+    | Some provider ->
+        match provider () |> Async.RunSynchronously with
+        | Ok token -> Assert.Equal(("Authorization", $"Bearer {centralAccessToken}"), Arca.AccessToken.authorization token)
+        | Error reason -> failwith $"{reason}"
+    | None -> failwith "no token provider"
+
+    let kept = String.Join("\n", Seq.append browser.Tab.Values browser.Device.Values)
+    Assert.DoesNotMatch("gh[oura]_", kept)
+    // Nothing the page asked of the browser held one either.
+    Assert.DoesNotMatch("gh[oura]_", String.Join("\n", page.Replies))
+
+[<Fact>]
+let ``the authority refusing the code is a notice, and nobody is signed in`` () =
+    let _, aegis = collector ()
+    let clock = ref start
+    let browser = Browser(clock)
+    browser.Configuration <- configured centralSection
+    let first = envFor clock
+    let opened = pump aegis first browser AppState.initial (initialize "")
+    pump aegis first browser opened.State (event "signIn" "") |> ignore
+    let query = AppProtocol.queryPairs (Uri(Seq.exactlyOne browser.Left)).Query |> Map.ofList
+    let state = Uri.EscapeDataString query["state"]
+    let page = pump aegis (envFor clock) browser AppState.initial (initialize $"?code=bad-code&state={state}&iss=https%%3A%%2F%%2Ffides.test")
+    Assert.True(viewFlag "screenSignIn" page)
+    Assert.False(viewFlag "shellVisible" page)

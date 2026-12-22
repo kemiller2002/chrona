@@ -16,12 +16,13 @@
          and proven by Conditor (conditor.json, vendor/nuget/arca.lock). -->
     <PackageVersion Include="EchelonFoundry.Arca.Core" Version="0.7.1" />
     <PackageVersion Include="EchelonFoundry.Arca.GitHub" Version="0.7.1" />
-    <!-- Fides 0.2.0, the same way (vendor/nuget/fides.lock): the WASM sign-in
-         client and its bridge to Arca's token-provider port. Fides.Hosting
-         is the exchange's server side and is not referenced. -->
-    <PackageVersion Include="EchelonFoundry.Fides" Version="0.2.0" />
-    <PackageVersion Include="EchelonFoundry.Fides.Client" Version="0.2.0" />
-    <PackageVersion Include="EchelonFoundry.Fides.Arca" Version="0.2.0" />
+    <!-- Fides 0.4.0, the same way (vendor/nuget/fides.lock): the WASM sign-in
+         client (exchange and central authority) and its bridge to Arca's
+         token-provider port. Fides.Hosting and Fides.Authority are server
+         side and are not referenced. -->
+    <PackageVersion Include="EchelonFoundry.Fides" Version="0.4.0" />
+    <PackageVersion Include="EchelonFoundry.Fides.Client" Version="0.4.0" />
+    <PackageVersion Include="EchelonFoundry.Fides.Arca" Version="0.4.0" />
     <!-- Summa's Chrona-to-Summa billing contract 0.1.0 (wire contract
          summa.chrona-billing 1.0), the same way (vendor/nuget/
          summa-contracts.lock). Summa owns it; Chrona.Integration maps onto it. -->

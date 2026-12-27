@@ -99,6 +99,38 @@ let ``the most specific policy effective on the business date applies`` () =
     Assert.Equal(("project-exact", 37), ((project policies exact |> ok).PolicyId, (project policies exact |> ok).BillableMinutes))
     Assert.Equal(Error BillingPolicyNotFound, project [] clientWork |> Result.map _.PolicyId)
 
+[<Fact>]
+let ``each rounding rule on both sides of half an increment`` () =
+    let billed rounding = [ 0; 7; 8; 15; 22; 23 ] |> List.map (billableMinutes { legacyDefault "ORG-1" with IncrementMinutes = 15; Rounding = rounding })
+    Assert.Equal<int list>([ 0; 15; 15; 15; 30; 30 ], billed Up)
+    Assert.Equal<int list>([ 0; 0; 0; 15; 15; 15 ], billed Down)
+    Assert.Equal<int list>([ 0; 0; 15; 15; 15; 30 ], billed Nearest)
+    Assert.Equal<int list>([ 0; 7; 8; 15; 22; 23 ], billed Exact)
+    // Exactly half an increment rounds up.
+    Assert.Equal(6, billableMinutes { legacyDefault "ORG-1" with Rounding = Nearest } 3)
+    // A one-minute increment changes nothing, and a zero one does not divide by zero.
+    Assert.Equal(7, billableMinutes { legacyDefault "ORG-1" with IncrementMinutes = 1 } 7)
+    Assert.Equal(7, billableMinutes { legacyDefault "ORG-1" with IncrementMinutes = 0 } 7)
+
+[<Fact>]
+let ``a narrower scope wins even over a newer policy of a wider one, from its first day`` () =
+    let work = activity "A1" (9, 0) 37
+    let work = { work with Classification = { work.Classification with EngagementId = Some "ENG-1" } }
+    let policy id scope from = { legacyDefault "ORG-1" with PolicyId = id; Scope = scope; EffectiveFrom = from }
+
+    // Widest first and newest; each next one is narrower and a day older. The
+    // newest takes effect on the day of the work itself.
+    let policies =
+        [ policy "organization" (OrganizationScope "ORG-1") day
+          policy "client" (ClientScope "CLI-1") (day.AddDays -1)
+          policy "engagement" (EngagementScope "ENG-1") (day.AddDays -2)
+          policy "project" (ProjectScope "PRJ-1") (day.AddDays -3) ]
+
+    let applied policies = (project policies work |> ok).PolicyId
+    Assert.Equal<string list>([ "organization"; "client"; "engagement"; "project" ], [ 1..4 ] |> List.map (fun n -> applied (List.truncate n policies)))
+    // Another engagement's policy does not apply.
+    Assert.Equal(Error BillingPolicyNotFound, project [ policy "other" (EngagementScope "ENG-2") day ] work |> Result.map _.PolicyId)
+
 // ---------------------------------------------------------------------------
 // Review (14; scenarios 18-22).
 // ---------------------------------------------------------------------------

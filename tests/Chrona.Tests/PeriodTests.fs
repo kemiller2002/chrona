@@ -117,3 +117,46 @@ let ``an ended period expecting submission and approval shows what is outstandin
     Assert.Equal((FullySubmitted, FullyApproved), (done'.Submission, done'.Approval))
     Assert.Empty(done'.Obligations)
     Assert.Equal(NothingToSubmit, (summarize strict policies (date (2026, 10, 8)) [] week).Submission)
+
+[<Fact>]
+let ``a period holds its first and last day and neither neighbour`` () =
+    let week = containing (config Weekly) (date (2026, 10, 8))
+
+    let on (y, m, d) = activity $"A-{m}-{d}" (date (y, m, d)) 10 Billable Unsubmitted
+
+    let minutes days =
+        (summarize (config Weekly) policies (date (2026, 10, 8)) (days |> List.map on) week).ExactMinutes
+
+    Assert.Equal<int list>([ 0; 10; 10; 0 ], [ (2026, 10, 4); (2026, 10, 5); (2026, 10, 11); (2026, 10, 12) ] |> List.map (List.singleton >> minutes))
+
+[<Fact>]
+let ``nothing approved is said as nothing approved`` () =
+    let strict = { config Weekly with ApprovalRequired = true }
+    let week = containing strict (date (2026, 10, 1))
+    let submitted = [ activity "A1" (date (2026, 9, 28)) 60 Billable Submitted ]
+    Assert.Equal(NothingApproved, (summarize strict policies (date (2026, 10, 1)) submitted week).Approval)
+    // With no time there is nothing to approve.
+    Assert.Equal(ApprovalNotRequired, (summarize strict policies (date (2026, 10, 1)) [] week).Approval)
+
+[<Fact>]
+let ``time is awaited from the day after a period ends, and only where it is expected`` () =
+    let expecting = { config Weekly with SubmissionExpected = true }
+    let week = containing expecting (date (2026, 10, 8))
+    let open' = [ activity "A1" (date (2026, 10, 8)) 60 Billable Unsubmitted ]
+    let obligations settings today activities = (summarize settings policies today activities week).Obligations
+
+    Assert.Empty(obligations expecting (date (2026, 10, 11)) open')
+    Assert.Equal<PeriodObligation list>([ AwaitingSubmission 60 ], obligations expecting (date (2026, 10, 12)) open')
+    // The default expects neither submission nor approval, so neither is owed.
+    Assert.Empty(obligations (config Weekly) (date (2026, 10, 12)) open')
+    Assert.Empty(obligations (config Weekly) (date (2026, 10, 12)) [ { open'.Head with Review = Submitted } ])
+
+[<Fact>]
+let ``one minute left over is still owed`` () =
+    let strict = { config Weekly with SubmissionExpected = true; ApprovalRequired = true }
+    let week = containing strict (date (2026, 10, 8))
+    let owed billability review = (summarize strict policies (date (2026, 10, 12)) [ activity "A1" (date (2026, 10, 8)) 1 billability review ] week).Obligations
+    Assert.Equal<PeriodObligation list>([ AwaitingSubmission 1 ], owed Billable Unsubmitted)
+    Assert.Equal<PeriodObligation list>([ AwaitingApproval 1 ], owed Billable Submitted)
+    Assert.Equal<PeriodObligation list>([ UnclassifiedTime 1; AwaitingSubmission 1 ], owed PendingClassification Unsubmitted)
+    Assert.Contains(RejectedTime 1, owed Billable (Rejected "wrong project"))

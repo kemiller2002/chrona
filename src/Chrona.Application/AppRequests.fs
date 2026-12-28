@@ -153,6 +153,9 @@ let internal requests (env: Env) (state: State) (effects: Update.Effect list) =
             | Update.SendUnsent ->
                 env.Store.SendNow()
                 state, requests, immediate
+            | Update.SettleChange commitId ->
+                env.Store.Settle commitId
+                state, requests, immediate
             | Update.DiscardUnsent ->
                 env.Store.Discard()
                 state, requests, immediate)

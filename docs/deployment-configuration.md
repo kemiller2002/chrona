@@ -187,6 +187,11 @@ computers people share, nothing of one account stays behind for the next.
 Unsent changes are kept per account; another account signing in on the same
 browser never sees or sends them.
 
+A change refused because the records changed elsewhere first counts as unsent
+until the person decides it under More. It is kept and discarded with the
+others, but never sent by itself. Where the browser can keep nothing, it lives
+in the page only, and keeping is not offered.
+
 The browser also keeps what GitHub last gave each account (its read cache,
 in IndexedDB), so that the records open when GitHub cannot be reached at
 the start, shown "as of" when they were read. Signing out clears the

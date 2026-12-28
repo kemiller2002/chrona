@@ -4,7 +4,7 @@
   "repository": "chrona",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-13T23:27:16.701Z",
-  "updatedAt": "2026-12-27T21:38:37.000Z",
+  "updatedAt": "2026-12-28T02:59:28Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3871,6 +3871,48 @@
         }
       },
       "completedAt": "2026-12-27T21:38:37.000Z"
+    },
+    {
+      "id": "WI-0094",
+      "type": "task",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Chrona.Application/Store/StoreReads.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Chrona.Tests/StoreResolvingTests.fs"
+        }
+      ],
+      "updatedAt": "2026-12-28T02:59:28Z",
+      "telemetryExecutionIds": [
+        "EXE-20261228T025925363Z-8e9405c1"
+      ],
+      "latestCheckpoint": {
+        "id": "87a11c2bb7aa7f604b28cdce",
+        "recordedAt": "2026-12-28T02:59:27Z",
+        "executionId": "EXE-20261228T025925363Z-8e9405c1",
+        "repository": "chrona",
+        "branch": "claude/wave10-fixes",
+        "commit": "ee3386d49c6f91d1fd734eca1c10bb7137d9b5ca",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/chrona"
+        },
+        "remoteBranch": "claude/wave10-fixes",
+        "remoteCommit": "ee3386d49c6f91d1fd734eca1c10bb7137d9b5ca",
+        "summary": "Five reviewed defects fixed with tests that failed first; suites pass apart from checkout-dependent tests",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-28T02:59:28Z",
+      "conclusion": "Five reviewed defects fixed with tests that failed first; suites pass apart from checkout-dependent tests"
     }
   ]
 }

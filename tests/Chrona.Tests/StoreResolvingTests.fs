@@ -133,6 +133,162 @@ let ``a change refused only because the folder kept moving is tried again when t
     reader.Open()
     Assert.Equal<string list>([ "Pairing"; "Setup" ], descriptions reader)
 
+/// The person's stored time, as a reader opening the records finds it: the
+/// day, the description and the minutes of each, in order.
+let private storedTime (github: InMemoryStore) =
+    let reader = Device(github, RepositoryVisibility.Private, "production")
+    reader.Open()
+
+    reader.Model.Ledger.Activities
+    |> Map.toList
+    |> List.map (fun (_, a) -> a.Occurrence.LocalDate.Day, a.Classification.Description, a.Minutes)
+    |> List.sort
+
+/// A timer from 22:00 to 00:30, one change of two entries, refused because
+/// another device stored calls inside it meanwhile (day of October, from, to).
+let private refusedNightTimer (calls: (int * string * string) list) =
+    let github, first, second = twoDevices ()
+    let local (day: int) (hour: int) (minute: int) = DateTimeOffset(2026, 10, day, hour, minute, 0, TimeSpan.FromHours -4.0)
+    second.Now <- local 6 22 0
+    second.Ui("timerActivityType", activityType second.Model)
+    second.Ui("timerProject", project second.Model)
+    second.Ui("timerDescription", "Night work")
+    second.Ui("startTimer", "")
+    second.Now <- local 7 0 30
+    second.Ui("stopTimer", "")
+
+    for day, from, until in calls do
+        first.Ui("manualActivityType", activityType first.Model)
+        first.Ui("manualProject", project first.Model)
+        first.Ui("manualStartDate", $"2026-10-0{day}")
+        first.Ui("manualEndDate", $"2026-10-0{day}")
+        first.Ui("manualStartTime", from)
+        first.Ui("manualEndTime", until)
+        first.Ui("manualDescription", "Call")
+        first.Ui("manualPurpose", "Delivery")
+        first.Ui("manualReason", "From notes")
+        first.Ui("saveManual", "")
+
+    second.Ui("completePurpose", "Delivery")
+    second.Ui("saveCompletion", "")
+    Assert.Equal<int list>([ 120; 30 ], second.Model.Store.Conflicts.Head.Request.Activities |> List.map _.Minutes)
+    second.Now <- start
+    github, second
+
+[<Fact>]
+let ``changing one entry's time stores the change's other entries, once each`` () =
+    let github, second = refusedNightTimer [ 7, "00:10", "00:20" ]
+    let commits = github.State.History.Length
+
+    // The part after midnight goes back into the form; the part before it
+    // fits what is stored, so it is saved.
+    second.Ui("redoChange", second.Model.Store.Conflicts.Head.Id, "")
+    Assert.Equal<string list>([ "2026-10-07"; "00:00"; "00:30" ], [ second.Model.Manual.StartDate; second.Model.Manual.StartTime; second.Model.Manual.EndTime ])
+    Assert.Empty(second.Model.Store.Conflicts)
+    Assert.Equal<(int * string * int) list>([ 6, "Night work", 120; 7, "Call", 10; 7, "Setup", 30 ], storedTime github)
+
+    second.Ui("manualStartTime", "00:20")
+    second.Ui("manualReason", "From notes")
+    second.Ui("saveManual", "")
+    Assert.Equal<(int * string * int) list>([ 6, "Night work", 120; 7, "Call", 10; 7, "Night work", 10; 7, "Setup", 30 ], storedTime github)
+    Assert.Equal(commits + 2, github.State.History.Length)
+
+[<Fact>]
+let ``changing one entry's time keeps the change's other entries for the person while they do not fit either`` () =
+    let github, second = refusedNightTimer [ 6, "22:30", "22:40"; 7, "00:10", "00:20" ]
+    second.Ui("redoChange", second.Model.Store.Conflicts.Head.Id, "")
+    Assert.Equal("2026-10-06", second.Model.Manual.StartDate)
+
+    // Decided again on what is stored: still an overlap, still the person's to decide.
+    let rest = List.exactlyOne second.Model.Store.Conflicts
+    Assert.Equal<int list>([ 30 ], rest.Request.Activities |> List.map _.Minutes)
+    Assert.Equal("Change your entry's time", rowText "conflicts" "redoLabel" second.Model)
+    Assert.Equal<(int * string * int) list>([ 6, "Call", 10; 7, "Call", 10; 7, "Setup", 30 ], storedTime github)
+
+/// The page's own records: they must be those stored, whatever was refused.
+let private showsWhatIsStored (github: InMemoryStore) (device: Device) =
+    let shown =
+        device.Model.Ledger.Activities
+        |> Map.toList
+        |> List.map (fun (_, a) -> a.Occurrence.LocalDate.Day, a.Classification.Description, a.Minutes)
+        |> List.sort
+
+    Assert.Equal<(int * string * int) list>(storedTime github, shown)
+
+/// Pairing (09:00 to 10:00) tried again after another device stored a call
+/// from 09:30 to 10:00, and refused again.
+let private refusedRetry () =
+    let github, first, second = twoDevices ()
+    second.BeatenInside 3
+    record second "09:00" "10:00" "Pairing"
+    record first "09:30" "10:00" "Call"
+    second.Ui("retryChange", second.Model.Store.Conflicts.Head.Id, "")
+    Assert.Equal(1, second.Model.Store.Conflicts.Length)
+    github, second
+
+[<Fact>]
+let ``a change tried again and refused again is not shown as recorded; its time can be changed and saved`` () =
+    let github, second = refusedRetry ()
+    showsWhatIsStored github second
+
+    second.Ui("redoChange", second.Model.Store.Conflicts.Head.Id, "")
+    second.Ui("manualEndTime", "09:30")
+    second.Ui("saveManual", "")
+    Assert.False(second.Model.Problems.ContainsKey ManualForm)
+    Assert.Equal<(int * string * int) list>([ 7, "Call", 30; 7, "Pairing", 30; 7, "Setup", 30 ], storedTime github)
+    showsWhatIsStored github second
+
+    second.Ui("submitPeriod", "")
+    Assert.Empty(second.Model.Store.Conflicts)
+    let reader = Device(github, RepositoryVisibility.Private, "production")
+    reader.Open()
+    Assert.All(reader.Model.Ledger.Activities, fun entry -> Assert.Equal(Activity.Submitted, entry.Value.Review))
+
+[<Fact>]
+let ``a change tried again, refused again and set aside is gone, and the period can be submitted`` () =
+    let github, second = refusedRetry ()
+    second.Ui("keepStored", second.Model.Store.Conflicts.Head.Id, "")
+    showsWhatIsStored github second
+    second.Ui("submitPeriod", "")
+    Assert.Empty(second.Model.Store.Conflicts)
+    Assert.Equal<(int * string * int) list>([ 7, "Call", 30; 7, "Setup", 30 ], storedTime github)
+
+[<Fact>]
+let ``the entries left of a refused change, refused again, are not shown as recorded; each can be changed and saved`` () =
+    let github, second = refusedNightTimer [ 6, "22:30", "22:40"; 7, "00:10", "00:20" ]
+    second.Ui("redoChange", second.Model.Store.Conflicts.Head.Id, "")
+    showsWhatIsStored github second
+    second.Ui("manualEndDate", "2026-10-06")
+    second.Ui("manualEndTime", "22:30")
+    second.Ui("manualReason", "From notes")
+    second.Ui("saveManual", "")
+    Assert.False(second.Model.Problems.ContainsKey ManualForm)
+    showsWhatIsStored github second
+
+    second.Ui("redoChange", second.Model.Store.Conflicts.Head.Id, "")
+    second.Ui("manualStartTime", "00:20")
+    second.Ui("manualReason", "From notes")
+    second.Ui("saveManual", "")
+    Assert.False(second.Model.Problems.ContainsKey ManualForm)
+    Assert.Equal<(int * string * int) list>([ 6, "Call", 10; 6, "Night work", 30; 7, "Call", 10; 7, "Night work", 10; 7, "Setup", 30 ], storedTime github)
+    showsWhatIsStored github second
+
+    second.Ui("submitPeriod", "")
+    Assert.Empty(second.Model.Store.Conflicts)
+
+[<Fact>]
+let ``a change refused while the next one waits is not shown as recorded once both are decided`` () =
+    let github, first, second = twoDevices ()
+    record first "09:30" "10:00" "Call"
+
+    second.Meanwhile(fun () ->
+        record second "09:00" "10:00" "Pairing"
+        record second "11:00" "11:30" "Review")
+
+    Assert.Equal(1, second.Model.Store.Conflicts.Length)
+    Assert.Equal<(int * string * int) list>([ 7, "Call", 30; 7, "Review", 30; 7, "Setup", 30 ], storedTime github)
+    showsWhatIsStored github second
+
 // ---- Reviewing records edited outside Chrona (WI-0035: 41) ----------------------------------
 
 [<Fact>]

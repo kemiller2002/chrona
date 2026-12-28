@@ -119,6 +119,8 @@ type StorePort =
       Publications: PublicationRequest -> unit
       /// Send this account's unsent changes now.
       SendNow: unit -> unit
+      /// The person decided this refused change: it is no longer kept.
+      Settle: string -> unit
       /// Discard this account's unsent changes from this device.
       Discard: unit -> unit
       /// Take this browser's unsent changes over from the tab holding them
@@ -156,6 +158,7 @@ let inMemory (bridge: Bridge) : StorePort =
       ReadInboxes = fun () -> ()
       Publications = fun _ -> bridge.Start(async { return [ Update.PublicationAnswered(Error "This deployment stores nothing, so there are no publications.") ] })
       SendNow = fun () -> ()
+      Settle = fun _ -> ()
       Discard = fun () -> bridge.Start(async { return [ Update.UnsentDiscarded 0 ] })
       TakeOver = fun () -> ()
       SendEarlier = fun () -> ()

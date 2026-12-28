@@ -74,6 +74,12 @@ type Page =
       mutable Retrying: bool
       /// How many times each entry was decided again, by sequence.
       Decided: Dictionary<int64, int>
+      /// Refused changes the person has decided, by idempotency key: the
+      /// queue forgets them as soon as it can (`tidied`).
+      Settled: HashSet<string>
+      /// The records moved while other work waited, and are shown after it
+      /// (`refreshed`).
+      mutable ShowLater: bool
       /// Opens the records from GitHub again, in place of what the read cache
       /// showed: set once the opening jobs exist (`ArcaStore.arca`).
       mutable Reopen: unit -> Async<Update.Msg list>
@@ -108,6 +114,8 @@ let create (bridge: Bridge) (backend: Backend) (now: unit -> DateTimeOffset) (ne
       RetryMs = FirstRetryMs
       Retrying = false
       Decided = Dictionary<int64, int>()
+      Settled = HashSet<string>()
+      ShowLater = false
       Reopen = fun () -> async.Return []
       ReadInboxes = ignore
       InboxDeferred = false

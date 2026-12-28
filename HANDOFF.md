@@ -102,7 +102,10 @@ for the diagnosis, the evidence, and one unexercised watch item.
   again on what is stored (`Reconcile`); what no longer fits is kept under
   More with what diverged and a stable code, never dropped. The person keeps
   what is stored, redoes theirs on the current version through the usual
-  forms, or tries again when the repository only kept moving. A record of
+  forms, or tries again when the repository only kept moving. Redoing one
+  new entry of a change saves its others on their own, decided again on what
+  is stored; the parts of a split, a merge or an accepted observation stand
+  together, so only the whole change can be set aside. A record of
   theirs edited outside Chrona is reviewed and accepted there, after the
   rules of a recorded activity, and stored as Chrona's next revision.
   Arca WI-0018 asks for namespace-scoped change tokens; until then a
@@ -115,7 +118,13 @@ for the diagnosis, the evidence, and one unexercised watch item.
   `sharedDevicePolicy` (WI-0058); a lost connection backs off and
   retries, the queue survives refresh and restart and is sent after the
   records open, and a change the repository moved under is decided again
-  and revised or becomes a conflict. The sync state is shown. Opening the
+  and revised or becomes a conflict. A refused change stays in the queue,
+  set aside: it survives a reload, is never sent by itself and blocks nothing
+  after it, until the person decides it; each time the records open it is
+  checked again on what is stored. The person's decision is kept as soon as
+  the store takes its turn: one made while a change is being sent is not
+  kept if the page closes before GitHub answers, and is then asked again.
+  The sync state is shown. Opening the
   records needs GitHub or this browser's read cache (WI-0057): starting
   while GitHub cannot be reached, the records open as GitHub last gave them
   (Arca's `IndexedDbReadCache`, per account and folder), marked "as of";
@@ -146,6 +155,11 @@ for the diagnosis, the evidence, and one unexercised watch item.
   receipt with its reasons and stays. Candidates are reviewed at
   `#/candidates` and accepted (classified, under every ledger rule) or
   rejected with a reason; a decided candidate moves to its decision month.
+  Work observed across midnight becomes one activity on each day, stored
+  together or not at all; the first carries the evidence. Each keeps the
+  clock times observed; when midnight cuts a minute, that minute counts on
+  the later day, so an entry's length and its clock times differ by less
+  than a minute.
   Source policies that auto-accept are WI-0074.
 - Reports on stored data (WI-0039): a report reads every month of its range
   from GitHub. Whoever may see the organization's time reports on everyone's
@@ -242,7 +256,16 @@ for the diagnosis, the evidence, and one unexercised watch item.
   browser per account (`TimerRecord`), recovered explicitly at startup, and
   keeps working when the records cannot be opened; a timer overlapping time
   recorded elsewhere is an obligation (`CHRONA.TIMER.CONCURRENT_CONFLICT`);
-  sign-out treats it as unsent work.
+  sign-out treats it as unsent work. Its time keeps the day and clock time of
+  the zone it was started in, and so do the parts of a split entry; a zone
+  the device does not know is refused by name. A timer started within the
+  part of a minute that rounding added to the timer before is moved to that
+  timer's end, its minutes unchanged. An overlap of less than a minute with
+  the end of an earlier timer is always taken for that rounding, even where
+  two devices' timers really ran at once; a minute or more, or any overlap
+  with time that was not timed, is refused. A timer that goes on past
+  midnight may be placed up to half a minute before it began, and is then
+  still refused right after another timer: its time stays held.
 - Quick entry (WI-0062): recent combinations, the deployment's common
   durations and copying an entry as a draft.
 - Browser reliability (WI-0063): a page that comes back catches up (Limen

@@ -16,6 +16,27 @@ open Chrona.Engine.App.Update
 open Chrona.Engine.App.UpdateDispatch
 open Chrona.Tests.AppEngineFixture
 
+/// A timer run from one instant to another, completed and stored.
+let private timed (from: DateTimeOffset) (until: DateTimeOffset) (description: string) (model: Model) =
+    play
+        [ from, ui "timerActivityType" activityType
+          from, ui "timerProject" project
+          from, ui "timerDescription" description
+          from, ui "startTimer" ""
+          until, ui "stopTimer" ""
+          until, ui "completePurpose" "Delivery"
+          until, ui "saveCompletion" "" ]
+        model
+    |> fst
+    |> settle
+
+/// The model's recorded time, in the order it happened.
+let private recorded (model: Model) =
+    model.Ledger.Activities |> Map.toList |> List.map snd |> List.filter Activity.consumesTime |> List.sortBy Activity.interval
+
+let private spanOf (description: string) (model: Model) =
+    recorded model |> List.find (fun a -> a.Classification.Description = description) |> Activity.interval |> Option.get
+
 // ---- the timer -------------------------------------------------------------------
 
 [<Fact>]
@@ -48,6 +69,35 @@ let ``a running timer wakes the engine once a second and the display is computed
     Assert.Equal("32 minutes and 18 seconds", textOf "timerElapsedSpoken" ticked)
     // A wake-up never repeats an announcement or interrupts one.
     Assert.Equal("Timer started.", ticked.Announcement)
+
+[<Fact>]
+let ``a timer started right after another is saved: only what rounding added is moved, no minute is lost`` () =
+    for second in 0.0 .. 59.0 do
+        let stop = start.AddSeconds(1800.0 + second)
+        let from = stop.AddSeconds 5.0
+        let model = ready |> timed start stop "First" |> timed from (from.AddMinutes 60.0) "Second"
+        Assert.False(model.Problems.ContainsKey CompletionForm, $"stopped {second}s after the minute")
+        Assert.Equal<int list>([ (if second < 30.0 then 30 else 31); 60 ], recorded model |> List.map _.Minutes)
+        let _, firstEnd = spanOf "First" model
+        let secondStart, secondEnd = spanOf "Second" model
+        Assert.Equal((if firstEnd > from then firstEnd else from), secondStart)
+        Assert.Equal(60.0, (secondEnd - secondStart).TotalMinutes)
+
+[<Fact>]
+let ``a timer that overlaps an earlier timer by a minute or more, or typed time at all, is still refused`` () =
+    let refused (model: Model) =
+        Assert.True(model.Stopped.IsSome)
+        Assert.Contains(model.Problems[CompletionForm], (function OverlapsActivity _ -> true | _ -> false))
+
+    // A minute or more inside an earlier timer's time is not its rounding.
+    ready |> timed start (start.AddSeconds 1780.0) "First" |> timed (start.AddSeconds 1740.0) (at 60.0) "Second" |> refused
+
+    // Time typed by hand was not rounded.
+    play (entry "2026-10-08" "13:00" "14:10" "Typed") (ready |> fun m -> { m with Now = start })
+    |> fst
+    |> settle
+    |> timed (start.AddSeconds -20.0) (at 60.0) "Second"
+    |> refused
 
 [<Fact>]
 let ``pausing stops the wake-ups; a wake-up from an earlier run is ignored`` () =
@@ -134,6 +184,42 @@ let ``a long-running timer is saved only after the person confirms the time`` ()
     // Across midnight: one activity per business day.
     Assert.Equal(900, saved.Ledger.Activities |> Map.toList |> List.sumBy (snd >> _.Minutes))
     Assert.Equal(2, saved.Ledger.Activities.Count)
+
+// ---- the time zone a timer was started in (11) --------------------------------------
+
+/// Work started at 22:00 in New York on 8 October.
+let private evening = DateTimeOffset(2026, 10, 8, 22, 0, 0, TimeSpan.FromHours -4.0)
+
+let private runningIn (zoneId: string) (model: Model) =
+    match model.Timer with
+    | Timer.Running timer -> { model with Timer = Timer.Running { timer with ZoneId = zoneId } }
+    | other -> failwith $"%A{other}"
+
+let private startedInTheEvening () =
+    play (chooseForTimer @ [ evening, ui "startTimer" "" ]) ready |> fst
+
+[<Fact>]
+let ``a timer keeps the day and clock time of the zone it was started in, reloaded or not`` () =
+    let later = evening.AddMinutes 30.0
+    let stopped, effects = play [ later, EnvironmentDescribed "Europe/London"; later, ui "stopTimer" "" ] (startedInTheEvening ())
+    Assert.StartsWith("Timer stopped at 10:30 PM", stopped.Announcement)
+    Assert.Equal(("10:00 PM", "10:30 PM"), (textOf "stoppedStarted" stopped, textOf "stoppedStopped" stopped))
+    let key, kept = effects |> List.pick (function SaveTimer(key, Some kept) -> Some(key, kept) | _ -> None)
+    let reloaded, _ = play [ later, EnvironmentDescribed "Europe/London"; later, TimerLoaded(key, Some kept) ] ready
+
+    for held in [ stopped; reloaded ] do
+        let saved, _ = play [ later, ui "completePurpose" "Delivery"; later, ui "saveCompletion" "" ] held
+        let activity = List.exactlyOne (recorded saved)
+        Assert.Equal(("America/New_York", DateOnly(2026, 10, 8), TimeOnly(22, 0)), (activity.Occurrence.Zone, activity.Occurrence.LocalDate, activity.Occurrence.LocalTime))
+        Assert.Equal(30, activity.Minutes)
+
+[<Fact>]
+let ``a timer started in a zone this device does not know is not stopped in another; it goes on, and the page says why`` () =
+    let running = startedInTheEvening () |> runningIn "Mars/Olympus"
+    let refused, _ = play [ evening.AddMinutes 30.0, ui "stopTimer" "" ] running
+    Assert.Equal<Diagnostic list>([ InvalidTimeZone "Mars/Olympus" ], refused.Problems[TimerForm])
+    Assert.Equal(running.Timer, refused.Timer)
+    Assert.Contains("Mars/Olympus", itemsOf "timerProblems" refused |> List.exactlyOne |> field "text")
 
 // ---- manual entry -------------------------------------------------------------------
 

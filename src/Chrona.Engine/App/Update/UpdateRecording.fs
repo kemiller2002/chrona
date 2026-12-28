@@ -53,8 +53,16 @@ let internal resumeTimer (ctx: Ctx) (model: Model) =
             Announcement = "Timer resumed." },
         [ Wake(generation, TickMs) ]
 
+/// The zone the active timer was started in: its time stays there when the
+/// device is elsewhere, or does not know that zone.
+let private timerZone (model: Model) =
+    match model.Timer with
+    | Timer.Running timer
+    | Timer.Paused timer -> tryZone timer.ZoneId |> Result.mapError List.singleton
+    | Timer.Idle -> zoneOrProblem model
+
 let internal stopTimer (ctx: Ctx) (model: Model) =
-    match zoneOrProblem model with
+    match timerZone model with
     | Error problems -> withProblems TimerForm problems model, []
     | Ok zone ->
         match Timer.stop zone ctx.Now model.Timer with
@@ -75,10 +83,10 @@ let internal stopTimer (ctx: Ctx) (model: Model) =
             []
 
 let internal saveCompletion (ctx: Ctx) (model: Model) =
-    match model.Stopped, zoneOrProblem model with
-    | None, _ -> model, []
-    | _, Error problems -> withProblems CompletionForm problems model, []
-    | Some stopped, Ok zone ->
+    match model.Stopped |> Option.map (fun stopped -> stopped, tryZone stopped.Timer.ZoneId) with
+    | None -> model, []
+    | Some(_, Error unknown) -> withProblems CompletionForm [ unknown ] model, []
+    | Some(stopped, Ok zone) ->
         let classification = toClassification model.CompletionDraft
 
         let reviewed =
@@ -86,8 +94,11 @@ let internal saveCompletion (ctx: Ctx) (model: Model) =
                 Timer = { stopped.Timer with Classification = Some classification }
                 NeedsReview = if model.LongTimerConfirmed then None else stopped.NeedsReview }
 
+        let recorded = model.Ledger.Activities |> Map.toList |> List.map snd
+
         let result =
             Timer.toActivities ctx.Now (fun i -> ctx.NewId $"ACT{i}") Billable reviewed
+            |> Result.map (Timer.afterRounding zone recorded)
             |> Result.bind (recordAll model (commandContext ctx model zone) model.Ledger)
 
         match result with

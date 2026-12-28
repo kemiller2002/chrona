@@ -45,6 +45,8 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
     /// Waits the store asked for (its back-off), not yet over.
     let sleeping = Collections.Generic.List<string>()
     let mutable signingOut = false
+    /// The browser is slow to answer: what the store asks waits.
+    let mutable busy = false
 
     let unreachable () =
         async.Return(Error(StorageFailure.ProviderFailed("AEGIS.NETWORK.UNAVAILABLE", true, "GitHub could not be reached")))
@@ -189,6 +191,7 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
             | ReadInboxes -> store.ReadInboxes()
             | Publications request -> store.Publications request
             | SendUnsent -> store.SendNow()
+            | SettleChange commitId -> store.Settle commitId
             | TakeOverQueue -> store.TakeOver()
             | SendEarlier -> store.SendEarlier()
             | DiscardEarlier -> store.DiscardEarlier()
@@ -212,7 +215,7 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
     /// Answers the browser calls the store made (localStorage, waits) and
     /// feeds back every message, until nothing is left.
     member this.Settle() =
-        match bridge.Drain() with
+        match (if busy then Ok([], []) else bridge.Drain()) with
         | Error error -> raise error
         | Ok([], messages) ->
             for message in messages do
@@ -269,6 +272,13 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
     member _.Offline
         with get () = offline
         and set value = offline <- value
+
+    /// What the person does while the browser and GitHub are still answering.
+    member this.Meanwhile(act: unit -> unit) =
+        busy <- true
+        act ()
+        busy <- false
+        this.Settle()
 
     /// GitHub refuses this account the repository (access revoked).
     member _.Refusing

@@ -57,10 +57,9 @@ let internal pageReturned (model: Model) =
     let claim = if model.Store.Sync.Holder = HeldElsewhere false then [ ClaimQueue ] else []
     { model with TickGeneration = generation }, ticking @ claim @ unsent @ records @ shell
 
-/// Reloads for the newer Chrona, unless something the page cannot keep would
-/// be lost: changes not saved because they changed elsewhere live only in
-/// this page until they are resolved. Unsent changes and the timer are kept
-/// across a reload already.
+/// Reloads for the newer Chrona, once the changes not saved because they
+/// changed elsewhere are resolved: a browser that keeps nothing would lose
+/// them. Unsent changes and the timer are kept across a reload already.
 let internal reloadShell (model: Model) =
     match model.Shell.Newer with
     | Some _ when model.Store.Conflicts.IsEmpty -> model, [ ReloadPage ]

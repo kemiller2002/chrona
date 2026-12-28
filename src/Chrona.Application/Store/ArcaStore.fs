@@ -75,6 +75,7 @@ let arca (bridge: Bridge) (backend: Backend) (now: unit -> DateTimeOffset) (newK
             if requested then
                 page.RetryMs <- FirstRetryMs
                 serial page (drain page)
+      Settle = fun commitId -> if requested then serial page (settleJob page commitId)
       Discard = fun () -> if requested then serial page (discardJob page) else memory.Discard()
       TakeOver = fun () -> if requested then serial page (takeOverJob page)
       SendEarlier = fun () -> if requested then serial page (earlierJob page true)

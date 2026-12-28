@@ -135,6 +135,24 @@ let unsent (entry: QueueEntry) =
     | EntryState.Abandoned _ -> false
     | _ -> true
 
+/// Why an entry was given up in the queue when the person has still to decide
+/// what becomes of it: it is never sent and blocks nothing after it.
+[<Literal>]
+let private ForThePerson = "it waits for the person to decide"
+
+/// Whether a refused change is kept for the person to decide (23, 34).
+let undecided (entry: QueueEntry) =
+    match entry.State with
+    | EntryState.Abandoned reason -> reason = ForThePerson
+    | _ -> false
+
+/// Whether an entry is work this browser must not lose: one that waits to
+/// reach GitHub, or a refused one that waits for the person.
+let waits (entry: QueueEntry) = unsent entry || undecided entry
+
+/// A refused entry kept for the person, no longer to be sent.
+let setAside (sequence: int64) (queue: OfflineQueue) = OfflineQueue.abandon sequence ForThePerson queue
+
 /// The stable account of a Chrona actor id ("github:<numeric id>"), never a
 /// display name: two people may share one.
 let accountOfActor (actorId: string) =
@@ -165,13 +183,14 @@ let earlier (entry: QueueEntry) =
 let belongsTo (who: Arca.Limen.SignOutAccount) (entry: QueueEntry) =
     ownerOf entry = Some(AccountId.toWire who.Account)
 
-/// How many of the account's entries have not reached GitHub.
+/// How many of the account's entries have not reached GitHub, refused ones
+/// that wait for the person included.
 let unsentOfAccount (who: Arca.Limen.SignOutAccount) (queue: OfflineQueue) =
-    queue.Entries |> List.filter (fun entry -> unsent entry && belongsTo who entry) |> List.length
+    queue.Entries |> List.filter (fun entry -> waits entry && belongsTo who entry) |> List.length
 
-/// An unsent entry of another account than this session's.
+/// An unsent or undecided entry of another account than this session's.
 let othersOf (session: Session) (entry: QueueEntry) =
-    unsent entry
+    waits entry
     && (ownerOf entry).IsSome
     && (match accountOf session with
         | Some who -> not (belongsTo who entry)
@@ -196,9 +215,36 @@ let enqueueAgain (folder: Namespace) (at: DateTimeOffset) (queued: QueuedOperati
         | Ok(next, _) -> next
         | Error _ -> queue
 
+/// The entry queued again after what `queue` holds: to be sent, or still set
+/// aside for the person.
+let private queuedAgain (folder: Namespace) (queue: OfflineQueue) (entry: QueueEntry) =
+    let next = enqueueAgain folder entry.EnqueuedAt entry.Operation queue
+
+    if undecided entry && next.Entries.Length > queue.Entries.Length then
+        setAside (List.last next.Entries).Sequence next |> Result.defaultValue next
+    else
+        next
+
+/// The queue without the entries that are done with: stored, given up, or
+/// decided by the person (`decided`, by idempotency key). Arca's prune drops
+/// every entry given up, so those still kept for the person are queued and
+/// set aside again after what is still to be sent, which keeps its place.
+let tidied (folder: Namespace) (decided: string -> bool) (queue: OfflineQueue) =
+    let kept =
+        queue.Entries |> List.filter (fun entry -> undecided entry && not (decided entry.Operation.IdempotencyKey))
+
+    let wanted = kept.Length + (queue.Entries |> List.filter unsent |> List.length)
+
+    if wanted = queue.Entries.Length then
+        queue
+    else
+        let again = kept |> List.fold (queuedAgain folder) (OfflineQueue.prune queue)
+        if again.Entries.Length = wanted then again else queue
+
 /// The queue kept in this browser with this page's own unsent changes after
 /// it, in order and numbered after it. A change already kept (the same
-/// change, by its idempotency key) is not doubled. Each follows as a change
+/// change, by its idempotency key) is not doubled. One set aside for the
+/// person stays set aside. Every other follows as a change
 /// still to send (`enqueueAgain`): one this page was sending, or whose
 /// outcome it did not learn, is conditioned on the state it was built on
 /// (or, made from the read cache, decided again before it is sent), so if
@@ -210,7 +256,7 @@ let laidOver (folder: Namespace) (kept: OfflineQueue) (mine: QueueEntry list) =
 
     mine
     |> List.filter (fun entry -> not (known.Contains entry.Operation.IdempotencyKey))
-    |> List.fold (fun queue entry -> enqueueAgain folder entry.EnqueuedAt entry.Operation queue) kept
+    |> List.fold (queuedAgain folder) kept
 
 /// The records a queued entry carries.
 let recordsOf (folder: Namespace) (entry: QueueEntry) =

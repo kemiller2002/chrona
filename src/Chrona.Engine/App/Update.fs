@@ -184,6 +184,8 @@ type Effect =
     /// Ask again to hold this browser's unsent changes: the tab holding them
     /// may have closed (WI-0059).
     | ClaimQueue
+    /// The person decided a refused change: the store keeps it no longer.
+    | SettleChange of commitId: string
     /// Discard this account's unsent changes from this device.
     | DiscardUnsent
     /// Read the device's kept timer for this person (WI-0055).

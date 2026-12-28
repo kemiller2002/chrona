@@ -209,6 +209,96 @@ let ``a trusted source's observation becomes the named member's time in the same
     other.Open()
     Assert.Contains("Reviewed obs-1", descriptions other)
 
+/// Work observed from 22:00 on 6 October to 03:00 the next day.
+let private nightWork (projectId: string) =
+    let begins = DateTimeOffset(2026, 10, 6, 22, 0, 0, TimeSpan.FromHours -4.0)
+
+    Chrona.Integration.TimeObservationV1.serialize
+        { observedWork "night" projectId 9 with
+            Timing = Chrona.Integration.TimeObservationV1.Interval(begins, begins.AddHours 5.0)
+            ObservedAt = begins.AddHours 5.0 }
+
+let private daysOf (description: string) (device: Device) =
+    device.Model.Ledger.Activities
+    |> Map.toList
+    |> List.map snd
+    |> List.filter (fun a -> a.Classification.Description = description)
+    |> List.map (fun a -> a.Occurrence.LocalDate.Day, a.Minutes)
+    |> List.sort
+
+[<Fact>]
+let ``work observed across midnight is stored on both days in one commit, accepted by a person or by a source policy`` () =
+    for trusted in [ false; true ] do
+        let github = InMemoryStore()
+        let founder = Device(github, RepositoryVisibility.Private, "production")
+        founder.Open()
+        record founder "08:00" "08:30" "Setup"
+        fileInInbox github "github" "night" (nightWork (project founder.Model))
+        let commits = github.State.History.Length
+
+        let config =
+            withPolicies $"""[{{"sourceSystem":"github","autoAccept":{(string trusted).ToLowerInvariant()},"activityTypeId":"{activityType founder.Model}","businessPurpose":"Code review"}}]"""
+            |> ok
+
+        let device = Device(github, RepositoryVisibility.Private, "production", octocat, config, Browser())
+        device.Open()
+
+        if not trusted then
+            device.Send(LocationMoved "#/candidates/CAND-github-night")
+            device.Ui("candidateActivityType", activityType device.Model)
+            device.Ui("candidatePurpose", "Code review")
+            device.Ui("acceptCandidate", "")
+
+        let reader = Device(github, RepositoryVisibility.Private, "production")
+        reader.Open()
+        Assert.Equal<(int * int) list>([ 6, 120; 7, 180 ], daysOf "Reviewed night" reader)
+        Assert.Equal(commits + (if trusted then 1 else 2), github.State.History.Length)
+
+[<Fact>]
+let ``work observed into a day whose period is submitted is refused whole, though its first day is open`` () =
+    let github = InMemoryStore()
+    let device = Device(github, RepositoryVisibility.Private, "production")
+    device.Open()
+    record device "08:00" "08:30" "Setup"
+    device.Ui("periodCadence", "daily")
+    device.Ui("savePeriodSettings", "")
+    device.Send(LocationMoved "#/periods/2026-10-07")
+    device.Ui("submitPeriod", "")
+    fileInInbox github "github" "night" (nightWork (project device.Model))
+    device.Ui("readInboxes", "")
+
+    device.Send(LocationMoved "#/candidates/CAND-github-night")
+    device.Ui("candidateActivityType", activityType device.Model)
+    device.Ui("candidatePurpose", "Code review")
+    device.Ui("acceptCandidate", "")
+    Assert.Equal<Diagnostic list>([ SubmittedPeriodRestriction(DateOnly(2026, 10, 7)) ], device.Model.Problems[CandidateForm])
+    Assert.Empty(daysOf "Reviewed night" device)
+
+[<Fact>]
+let ``both days of work observed across midnight stay together when one no longer fits`` () =
+    let github = InMemoryStore()
+    let first = Device(github, RepositoryVisibility.Private, "production")
+    first.Open()
+    record first "08:00" "08:30" "Setup"
+    fileInInbox github "github" "night" (nightWork (project first.Model))
+    let device = Device(github, RepositoryVisibility.Private, "production")
+    device.Open()
+    record first "01:00" "01:30" "Call"
+    device.Send(LocationMoved "#/candidates/CAND-github-night")
+    device.Ui("candidateActivityType", activityType device.Model)
+    device.Ui("candidatePurpose", "Code review")
+    device.Ui("acceptCandidate", "")
+
+    // Neither day alone can be taken out of the decision; set aside, the
+    // observation waits again.
+    let case = List.exactlyOne device.Model.Store.Conflicts
+    Assert.Equal("", rowText "conflicts" "redoLabel" device.Model)
+    device.Ui("redoChange", case.Id, "")
+    Assert.Equal(1, device.Model.Store.Conflicts.Length)
+    device.Ui("keepStored", case.Id, "")
+    Assert.Equal<Observations.Disposition list>([ Observations.Pending ], device.Model.Candidates |> List.map _.Disposition)
+    Assert.Empty(daysOf "Reviewed night" device)
+
 [<Fact>]
 let ``a receipt whose candidate no folder holds is shown where records needing attention are`` () =
     let github, _ = withInbox ()

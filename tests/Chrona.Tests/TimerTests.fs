@@ -110,3 +110,56 @@ let ``scenario 9: overlapping timers from two devices are a reconciliation oblig
     let other = { laptop with TimerId = "T3"; ActorId = "ACTOR-2" }
     let later = { laptop with TimerId = "T4"; Segments = [ { Start = local 7 12 0; Finish = Some(local 7 13 0) } ] }
     Assert.Equal<(string * string) list>([ "T1", "T2" ], concurrent (local 7 10 0) [ laptop; phone; other; later ])
+
+// ---- A timer started right after another ------------------------------------------------
+
+let private seconds (n: int) (at: DateTimeOffset) = at.AddSeconds(float n)
+
+/// The activities of a timer stopped after its segments, as recorded alone.
+let private timed (id: string) (segments: (DateTimeOffset * DateTimeOffset) list) =
+    let timer =
+        { TimerId = id
+          OrganizationId = "ORG-1"
+          ActorId = "ACTOR-1"
+          DeviceId = "laptop"
+          ZoneId = zone.Id
+          Segments = segments |> List.map (fun (from, until) -> { Start = from; Finish = Some until })
+          Classification = work }
+
+    let until = segments |> List.last |> snd
+    stop zone until (Paused timer) |> ok |> snd |> toActivities until (sprintf "%s-%d" id) Billable |> ok
+
+let private spans (activities: Activity list) = activities |> List.choose interval
+
+/// Recorded as 09:00 to 09:31, though stopped at 09:30:45.
+let private rounded = timed "A" [ local 7 9 0, seconds 45 (local 7 9 30) ]
+
+[<Fact>]
+let ``time that starts inside another timer's rounding moves to its end, with the pieces it then reaches`` () =
+    let next = timed "B" [ seconds 50 (local 7 9 30), local 7 9 41; seconds 5 (local 7 9 41), local 7 10 0 ]
+    let moved = afterRounding zone rounded next
+    Assert.Equal<int list>(next |> List.map _.Minutes, moved |> List.map _.Minutes)
+    Assert.Equal(local 7 9 31, fst (spans moved).Head)
+    Assert.True(rounded @ moved |> spans |> List.pairwise |> List.forall (fun ((_, finish), (start, _)) -> finish <= start))
+    Assert.Equal(TimeOnly(9, 31), moved.Head.Occurrence.LocalTime)
+
+    // It is no obligation while the timer runs, either.
+    let running = { TimerId = "B"; OrganizationId = "ORG-1"; ActorId = "ACTOR-1"; DeviceId = "laptop"; ZoneId = zone.Id; Segments = [ { Start = seconds 50 (local 7 9 30); Finish = None } ]; Classification = work }
+    Assert.Empty(overlapsRecorded (local 7 9 45) running rounded)
+
+[<Fact>]
+let ``a move never leaves the business day, never clears a third entry, and never touches a real overlap`` () =
+    let refusedBy (recorded: Activity list) (activities: Activity list) =
+        afterRounding zone recorded activities |> List.collect (Chrona.Domain.Overlap.overlapping recorded)
+
+    // Full to midnight: it stays on its day, and stays refused.
+    let late = timed "A" [ seconds 20 (local 7 23 0), seconds 50 (local 7 23 30) ]
+    Assert.Equal<string list>([ "A-0" ], timed "B" [ seconds 55 (local 7 23 30), local 8 0 0 ] |> refusedBy late)
+
+    // A third entry right after it is not run over.
+    let after = timed "C" [ seconds 50 (local 7 9 59), local 7 10 30 ]
+    Assert.Equal<string list>([ "C-0" ], timed "B" [ seconds 40 (local 7 9 30), seconds 50 (local 7 9 59) ] |> refusedBy (rounded @ after))
+
+    // A minute or more, or time that was typed, is a real overlap.
+    Assert.Equal<string list>([ "A-0" ], timed "B" [ local 7 9 30, local 7 10 0 ] |> refusedBy rounded)
+    Assert.Equal<string list>([ "A-0" ], timed "B" [ seconds 50 (local 7 9 30), local 7 10 0 ] |> refusedBy (rounded |> List.map (fun a -> { a with EntryMethod = Manual })))

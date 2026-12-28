@@ -206,3 +206,173 @@ let ``time for a month not read yet cannot be checked offline, so it is refused,
     | other -> failwith $"%A{other}"
 
     Assert.Empty(queued browser)
+
+// ---- What was refused is kept until the person decides (23, 34) -----------------------------
+
+/// A laptop whose three offline hours another device's call overlaps, back
+/// online: the change was refused, and the person has not decided yet.
+let private refusedOffline () =
+    let github = InMemoryStore()
+    let browser = Browser()
+    let laptop = Device(github, RepositoryVisibility.Private, "production", browser)
+    laptop.Open()
+    record laptop "07:00" "07:30" "Setup"
+    let phone = Device(github, RepositoryVisibility.Private, "production")
+    phone.Open()
+    laptop.Offline <- true
+    record laptop "09:00" "12:00" "Three hours"
+    record phone "11:50" "12:10" "Call"
+    laptop.Offline <- false
+    laptop.Wake()
+    Assert.Equal(1, laptop.Model.Store.Conflicts.Length)
+    github, browser, laptop, phone
+
+let private reopenedIn (github: InMemoryStore) (browser: Browser) (page: Device) =
+    page.Close()
+    let next = Device(github, RepositoryVisibility.Private, "production", browser)
+    next.Open()
+    next
+
+/// The descriptions of the changes that wait for the person's decision.
+let private refusals (device: Device) =
+    device.Model.Store.Conflicts |> List.collect (_.Request.Activities >> List.map _.Classification.Description)
+
+[<Fact>]
+let ``a refused change survives a reload, blocks nothing after it, and is never sent by itself`` () =
+    let github, browser, laptop, _ = refusedOffline ()
+    let commits = github.State.History.Length
+
+    let reopened = reopenedIn github browser laptop
+    Assert.Equal<string list>([ "Three hours" ], refusals reopened)
+    Assert.Equal("Not saved: changed elsewhere", headline reopened)
+    Assert.Equal("Change your entry's time", rowText "conflicts" "redoLabel" reopened.Model)
+    Assert.Equal<string list>([ "Call"; "Setup" ], descriptions reopened)
+    Assert.Empty(reopened.Model.Store.Pending)
+    Assert.Equal(commits, github.State.History.Length)
+
+    // Later changes are sent past it, and it is still there.
+    record reopened "13:00" "13:30" "Later"
+    Assert.Empty(reopened.Model.Store.Pending)
+    Assert.Equal(commits + 1, github.State.History.Length)
+    let again = reopenedIn github browser reopened
+    Assert.Equal<string list>([ "Three hours" ], refusals again)
+    Assert.Equal<string list>([ "Call"; "Later"; "Setup" ], descriptions again)
+
+[<Fact>]
+let ``a refused change is forgotten once the person decides it, and only that one`` () =
+    let github, browser, laptop, phone = refusedOffline ()
+    laptop.Offline <- true
+    record laptop "14:00" "15:00" "Fourth hour"
+    record phone "14:30" "14:40" "Second call"
+    laptop.Offline <- false
+    laptop.Wake()
+    Assert.Equal<string list>([ "Three hours"; "Fourth hour" ], refusals laptop)
+
+    // One set aside: the other still waits after a reload.
+    laptop.Ui("keepStored", laptop.Model.Store.Conflicts.Head.Id, "")
+    let reopened = reopenedIn github browser laptop
+    Assert.Equal<string list>([ "Fourth hour" ], refusals reopened)
+
+    // The other redone at a time that is free: stored once, and gone.
+    reopened.Ui("redoChange", reopened.Model.Store.Conflicts.Head.Id, "")
+    reopened.Ui("manualStartTime", "14:40")
+    reopened.Ui("saveManual", "")
+    let last = reopenedIn github browser reopened
+    Assert.Empty(last.Model.Store.Conflicts)
+    Assert.Equal("All changes saved", headline last)
+    Assert.Equal<string list>([ "Call"; "Fourth hour"; "Second call"; "Setup" ], descriptions last)
+
+[<Fact>]
+let ``a refused change set aside while another's outcome is unknown stays decided after a reload`` () =
+    let github, browser, laptop, phone = refusedOffline ()
+    record phone "15:00" "16:00" "Second call"
+    record laptop "15:30" "16:30" "Fourth hour"
+    laptop.DisconnectDuringNextCommit()
+    record laptop "13:00" "13:30" "Sent"
+    laptop.Ui("keepStored", laptop.Model.Store.Conflicts.Head.Id, "")
+
+    let reopened = reopenedIn github browser laptop
+    Assert.Equal<string list>([ "Fourth hour" ], refusals reopened)
+    Assert.Equal<string list>([ "Call"; "Second call"; "Sent"; "Setup" ], descriptions reopened)
+
+[<Fact>]
+let ``the entries left of a refused change survive a reload too`` () =
+    let github, first, _ = twoDevices ()
+    let browser = Browser()
+    let laptop = Device(github, RepositoryVisibility.Private, "production", browser)
+    laptop.Open()
+    let local (day: int) (hour: int) (minute: int) = DateTimeOffset(2026, 10, day, hour, minute, 0, TimeSpan.FromHours -4.0)
+    laptop.Now <- local 6 23 0
+    laptop.Ui("timerActivityType", activityType laptop.Model)
+    laptop.Ui("timerProject", project laptop.Model)
+    laptop.Ui("timerDescription", "Night work")
+    laptop.Ui("startTimer", "")
+    laptop.Now <- local 7 1 0
+    laptop.Ui("stopTimer", "")
+    record first "00:10" "00:20" "Call"
+    first.Ui("manualStartDate", "2026-10-06")
+    first.Ui("manualEndDate", "2026-10-06")
+    first.Ui("manualActivityType", activityType first.Model)
+    first.Ui("manualProject", project first.Model)
+    first.Ui("manualStartTime", "23:10")
+    first.Ui("manualEndTime", "23:20")
+    first.Ui("manualDescription", "Early call")
+    first.Ui("manualPurpose", "Delivery")
+    first.Ui("manualReason", "From notes")
+    first.Ui("saveManual", "")
+    laptop.Ui("completePurpose", "Delivery")
+    laptop.Ui("saveCompletion", "")
+    laptop.Ui("redoChange", laptop.Model.Store.Conflicts.Head.Id, "")
+    Assert.Equal<int list>([ 60 ], laptop.Model.Store.Conflicts |> List.collect _.Request.Activities |> List.map _.Minutes)
+
+    let reopened = reopenedIn github browser laptop
+    let kept = List.exactlyOne reopened.Model.Store.Conflicts
+    Assert.Equal<DateOnly list>([ DateOnly(2026, 10, 7) ], kept.Request.Activities |> List.map _.Occurrence.LocalDate)
+
+[<Fact>]
+let ``signing out covers a refused change: kept for its account alone, or discarded with the rest`` () =
+    let github, browser, laptop, phone = refusedOffline ()
+    phone.Ui("memberId", "1001")
+    phone.Ui("memberName", "hubot")
+    phone.Ui("memberAccess", "ownTime")
+    phone.Ui("admitMember", "")
+
+    laptop.Ui("signOut", "")
+    Assert.Equal(Some ChoosingUnsent, laptop.Model.Identity.SignOut)
+    laptop.Ui("signOutKeep", "")
+    Assert.True(signedOut laptop)
+    laptop.Close()
+
+    // Another account sees nothing of it, and cannot clear it away.
+    let other = Device(github, RepositoryVisibility.Private, "production", hubot, configuration "production", browser)
+    other.Open()
+    Assert.True(canWork other.Model)
+    Assert.Empty(other.Model.Store.Conflicts)
+    Assert.Contains("Another account", other.Model.Store.Sync.Note.Value)
+    other.Ui("clearDevice", "")
+    other.Ui("clearDeviceConfirmed", "")
+    Assert.Contains("Another account's unsent changes", other.Model.Identity.DeviceNote.Value)
+
+    // Its own account finds it again, and may not clear the device either.
+    let back = reopenedIn github browser other
+    Assert.Equal<string list>([ "Three hours" ], refusals back)
+    Assert.False(viewFlag "canClearDevice" back.Model)
+
+    // Discarded, as confirmed: nothing of it stays on the device.
+    back.Ui("signOut", "")
+    back.Ui("signOutDiscard", "")
+    back.Ui("signOutDiscardConfirmed", "")
+    Assert.True(signedOut back)
+    Assert.Empty((reopenedIn github browser back).Model.Store.Conflicts)
+
+[<Fact>]
+let ``a tab that takes the unsent changes over takes the refused one too`` () =
+    let github, browser, laptop, _ = refusedOffline ()
+    let second = Device(github, RepositoryVisibility.Private, "production", browser)
+    second.Open()
+    Assert.Empty(second.Model.Store.Conflicts)
+
+    second.Ui("takeOverQueue", "")
+    browser.DeliverLockLost()
+    Assert.Equal<string list>([ "Three hours" ], refusals second)
+    Assert.Empty(laptop.Model.Store.Conflicts)

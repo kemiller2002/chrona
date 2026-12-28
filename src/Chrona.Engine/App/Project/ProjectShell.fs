@@ -147,6 +147,12 @@ let internal localClock (model: Model) (instant: DateTimeOffset) =
     | Some zone -> Format.clock (occurrence zone instant).LocalTime
     | None -> Format.clock (TimeOnly.FromDateTime instant.UtcDateTime)
 
+/// A timer's clock time, in the zone it was started in.
+let internal timerClock (model: Model) (timer: Timer.ActiveTimer) (instant: DateTimeOffset) =
+    match tryZone timer.ZoneId with
+    | Ok zone -> Format.clock (occurrence zone instant).LocalTime
+    | Error _ -> localClock model instant
+
 let internal options (model: Model) (kind: Reference.Kind) (selected: string) =
     Reference.selectable kind model.References
     |> List.map (fun item -> [ t "id" item.Id; t "name" item.Name; f "selected" (item.Id = selected) ])

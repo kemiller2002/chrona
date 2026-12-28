@@ -174,3 +174,69 @@ let ``accepted imports pass the ordinary rules: an unknown project is refused an
     let inbox = received empty o
     Assert.Equal<Diagnostic list>([ UnknownReference("project", "PRJ-NONE") ], accept context "A1" (candidate inbox o).CandidateId 1 (reviewed o) inbox Ledger.empty |> refused)
     Assert.Equal(Pending, (candidate inbox o).Disposition)
+
+[<Fact>]
+let ``imported work across midnight is recorded on each day it was done, together or not at all`` () =
+    let begins = DateTimeOffset(2026, 10, 6, 22, 0, 0, TimeSpan.FromHours -4.0)
+
+    let o =
+        { observation "OBS-1" (9, 0) 45 with
+            Timing = ObservedInterval(begins, begins.AddHours 5.0)
+            Evidence = [ "pull-request", "https://example.test/pull/42"; "commit", "abc123" ] }
+
+    let inbox = received empty o
+    let id = (candidate inbox o).CandidateId
+    let decided, ledger = accept context "A1" id 1 (reviewed o) inbox Ledger.empty |> ok
+    let parts = ledger.Activities |> Map.toList |> List.map snd |> List.sortBy interval
+    Assert.Equal<(DateOnly * int) list>([ DateOnly(2026, 10, 6), 120; DateOnly(2026, 10, 7), 180 ], parts |> List.map (fun a -> a.Occurrence.LocalDate, a.Minutes))
+    Assert.Equal<Timing list>([ Interval(begins, at 0 0); Interval(at 0 0, at 3 0) ], parts |> List.map _.Timing)
+    Assert.Equal(Accepted(parts |> List.map _.ActivityId), (candidate decided o).Disposition)
+    Assert.Equal(2, ledger.Audit.Length)
+    // Each part names the observation; its evidence is not counted twice.
+    Assert.All(parts, fun a -> Assert.Equal(Some "OBS-1", a.Source |> Option.map _.ObservationId))
+    Assert.Equal<string list>([ "https://example.test/pull/42"; "abc123" ], parts |> List.collect _.Evidence |> List.map _.Label)
+
+    // Time already recorded on the second day refuses both parts.
+    let other = observation "OBS-2" (2, 0) 30
+    let _, busy = accept context "B1" (candidate (received inbox other) other).CandidateId 1 (reviewed other) (received inbox other) Ledger.empty |> ok
+    Assert.Equal<Diagnostic list>([ OverlapsActivity "B1" ], accept context "A1" id 1 (reviewed o) inbox busy |> refused)
+
+    // More than a day in one piece is still refused.
+    let endless = { o with ObservationId = "OBS-3"; Timing = ObservedInterval(begins, begins.AddHours 30.0) }
+    let waiting = received empty endless
+    Assert.Equal<Diagnostic list>([ DailyCapacityExceeded("2026-10-06", 1800) ], accept context "A1" (candidate waiting endless).CandidateId 1 (reviewed endless) waiting Ledger.empty |> refused)
+
+[<Fact>]
+let ``imports that follow each other within a minute across midnight are all accepted, in any order, with every minute`` () =
+    let after (seconds: int) (minutes: int) = DateTimeOffset(2026, 10, 6, 22, 0, seconds, TimeSpan.FromHours -4.0).AddMinutes(float minutes)
+    let accepted (from: DateTimeOffset, until: DateTimeOffset, id: string) ledger =
+        let o = { observation id (9, 0) 45 with Timing = ObservedInterval(from, until) }
+        let inbox = received empty o
+        accept context id (candidate inbox o).CandidateId 1 (reviewed o) inbox ledger |> ok |> snd
+
+    for seconds in 0..59 do
+        let at = after seconds
+        let first, second, third = (at 0, at 60, "A"), (at 60, at 150, "B"), (at 150, at 180, "C")
+
+        for order in [ [ first; second; third ]; [ third; second; first ]; [ first; third; second ] ] do
+            let ledger = order |> List.fold (fun ledger work -> accepted work ledger) Ledger.empty
+            let parts = ledger.Activities |> Map.toList |> List.map snd |> List.sortBy interval
+            Assert.Equal(180, parts |> List.sumBy _.Minutes)
+            let day = parts |> List.filter (fun a -> a.Occurrence.LocalDate = DateOnly(2026, 10, 6)) |> List.sumBy _.Minutes
+            Assert.Equal((if seconds = 0 then 120 else 119), day)
+            // Each part is where the work was observed, never before it.
+            Assert.Equal<(DateTimeOffset * DateTimeOffset) list>(
+                [ at 0, at 60; at 60, after 0 120; after 0 120, at 150; at 150, at 180 ],
+                parts |> List.choose interval
+            )
+
+    // Under a minute before midnight is no entry of its own; its time counts after it.
+    let late = accepted (after 30 119, after 30 149, "L") Ledger.empty
+    let only = late.Activities |> Map.toList |> List.map snd |> List.exactlyOne
+    Assert.Equal((DateOnly(2026, 10, 7), 30), (only.Occurrence.LocalDate, only.Minutes))
+
+    // Split, a part still ends where the work ended.
+    let ledger = accepted (after 30 60, after 30 150, "B") Ledger.empty
+    let part id minutes : Ledger.SplitPart = { ActivityId = id; Minutes = minutes; Classification = None; EvidenceIds = [] }
+    let split = Ledger.execute context.Ledger ledger (Ledger.Split("B-2", 1, [ part "S1" 30; part "S2" 1 ])) |> ok
+    Assert.Equal(Some(after 0 150, after 30 150), interval split.Activities["S2"])

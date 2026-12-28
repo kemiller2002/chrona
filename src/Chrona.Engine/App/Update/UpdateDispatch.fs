@@ -84,11 +84,15 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
         let pending = model.Store.Pending |> List.filter (fun request -> request.CommitId <> commitId)
         let sent = model.Store.Pending |> List.tryFind (fun request -> request.CommitId = commitId)
 
+        // A refused change told again, after a reload, replaces what was said of it.
+        let decided = model.Store.Conflicts |> List.filter (fun case -> case.Id <> commitId)
+
         let store =
             match outcome, sent with
             | Committed, _ ->
                 { model.Store with
                     Pending = pending
+                    Conflicts = decided
                     Committed = model.Store.Committed + 1
                     Problem = None }
             // Kept for the person to resolve, with what diverged (23, 34).
@@ -97,7 +101,7 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
                     Pending = pending
                     Problem = None
                     Conflicts =
-                        model.Store.Conflicts
+                        decided
                         @ [ { Id = commitId
                               Request = request
                               Divergences = divergences } ] }
@@ -141,7 +145,8 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
             else
                 "Your unsent changes moved to the other Chrona tab, which now sends them."
 
-        { model with Store = { model.Store with Pending = pending }; Announcement = announcement }, []
+        let conflicts = model.Store.Conflicts |> List.filter (fun case -> not (handed.Contains case.Id))
+        { model with Store = { model.Store with Pending = pending; Conflicts = conflicts }; Announcement = announcement }, []
     | IndexRebuilt summary -> { model with Store = { model.Store with Index = summary }; Announcement = summary }, []
     | UnsentDiscarded count ->
         // The device's timer goes with them (WI-0055).

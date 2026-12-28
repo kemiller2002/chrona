@@ -128,8 +128,8 @@ type private Clip =
       Start: DateTimeOffset
       Finish: DateTimeOffset }
 
-let private clips (zone: Zone) (timer: ActiveTimer) =
-    timer.Segments
+let private clips (zone: Zone) (segments: Segment list) =
+    segments
     |> List.sortBy _.Start
     |> List.collect (fun segment ->
         let finish = defaultArg segment.Finish segment.Start
@@ -158,7 +158,7 @@ let private clips (zone: Zone) (timer: ActiveTimer) =
 /// to when the work happened: never overlapping another piece of the same
 /// timer and never crossing its business day (10.3).
 let private pieces (zone: Zone) (timer: ActiveTimer) =
-    let all = clips zone timer
+    let all = clips zone timer.Segments
 
     let minutes =
         all
@@ -201,6 +201,24 @@ let private pieces (zone: Zone) (timer: ActiveTimer) =
     |> List.filter (fun (_, m) -> m > 0)
     |> List.groupBy (fun (clip, _) -> clip.Date)
     |> List.collect (snd >> place)
+
+/// Observed work of `minutes` whole minutes, cut at midnight. Each piece keeps
+/// the clock times observed, so it never reaches into the work observed just
+/// before or after it. Each day counts its whole minutes, and the last one
+/// the minute midnight cut, so they add up to `minutes`.
+let observedPieces (zone: Zone) (start: DateTimeOffset) (finish: DateTimeOffset) (minutes: int) =
+    let all = clips zone [ { Start = start; Finish = Some finish } ]
+    let whole = all |> List.map (fun clip -> int (Math.Floor (clip.Finish - clip.Start).TotalMinutes))
+    let cut = minutes - List.sum whole
+
+    List.zip all whole
+    |> List.mapi (fun index (clip, whole) -> clip, (if index = all.Length - 1 then whole + cut else whole))
+    |> List.filter (fun (_, minutes) -> minutes > 0)
+    |> List.map (fun (clip, minutes) ->
+        { Occurrence = { occurrence zone clip.Start with LocalDate = clip.Date }
+          Start = clip.Start
+          Finish = clip.Finish
+          Minutes = minutes })
 
 let stop (zone: Zone) (at: DateTimeOffset) (state: TimerState) =
     match state with
@@ -255,6 +273,47 @@ let toActivities (now: DateTimeOffset) (newId: int -> string) (billability: Bill
                   Source = None })
         )
 
+/// The end of an earlier timer's recorded time that reaches past `start` only
+/// because it was rounded up to a whole minute: less than a minute over, by
+/// time that began before it. Anything more, and time not timed, is a real
+/// overlap.
+let private roundedPast (start: DateTimeOffset) (activity: Activity) =
+    match interval activity with
+    | Some(began, ended) when activity.EntryMethod = Timer && began < start && ended > start && ended - start < TimeSpan.FromMinutes 1.0 -> Some ended
+    | _ -> None
+
+let private ofPerson (organizationId: string) (actorId: string) (activity: Activity) =
+    activity.ActorId = actorId && activity.OrganizationId = organizationId && consumesTime activity
+
+/// A stopped timer's activities, in order, moved off what rounding added to
+/// the timer before: one that starts within that part of a minute starts
+/// where the earlier time ends, and keeps its minutes. A later piece it then
+/// reaches moves along. One that would leave its business day stays where it
+/// is, for the overlap check to refuse.
+let afterRounding (zone: Zone) (recorded: Activity list) (activities: Activity list) =
+    let place (reached: DateTimeOffset) (activity: Activity) =
+        match interval activity with
+        | None -> activity, reached
+        | Some(start, finish) ->
+            let from =
+                recorded
+                |> List.filter (ofPerson activity.OrganizationId activity.ActorId)
+                |> List.choose (roundedPast start)
+                |> List.fold max (max start reached)
+
+            let until = finish + (from - start)
+            let _, dayEnd = dayBounds zone activity.Occurrence.LocalDate
+
+            if from = start || until > dayEnd then
+                activity, finish
+            else
+                { activity with
+                    Occurrence = { occurrence zone from with LocalDate = activity.Occurrence.LocalDate }
+                    Timing = Interval(from, until) },
+                until
+
+    activities |> List.mapFold place DateTimeOffset.MinValue |> fst
+
 /// Timers for the same actor whose timing overlaps, typically started on
 /// two devices while offline (10.5). Each pair is a reconciliation
 /// obligation; neither is recorded over the other silently.
@@ -270,14 +329,15 @@ let concurrent (now: DateTimeOffset) (timers: ActiveTimer list) =
 /// Recorded activities of the timer's person that its timing overlaps:
 /// typically time recorded on another device while this timer ran (10.5).
 /// Each is a reconciliation obligation; the timer's time is never recorded
-/// over them silently, because completing it checks overlap again.
+/// over them silently, because completing it checks overlap again. What
+/// rounding added to the timer before is none (`afterRounding`).
 let overlapsRecorded (now: DateTimeOffset) (timer: ActiveTimer) (activities: Activity list) =
     let spans = timer.Segments |> List.map (fun s -> s.Start, defaultArg s.Finish now)
 
     activities
-    |> List.filter (fun a -> a.ActorId = timer.ActorId && a.OrganizationId = timer.OrganizationId && consumesTime a)
+    |> List.filter (ofPerson timer.OrganizationId timer.ActorId)
     |> List.filter (fun a ->
         match interval a with
-        | Some(start, finish) -> spans |> List.exists (fun (s, e) -> start < e && s < finish)
+        | Some(start, finish) -> spans |> List.exists (fun (s, e) -> start < e && s < finish && (roundedPast s a).IsNone)
         | None -> false)
     |> List.map (fun a -> ConcurrentTimer a.ActivityId)

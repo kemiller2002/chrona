@@ -56,12 +56,13 @@ let persist (page: Page) (state: Opened) (queue: OfflineQueue) =
                 // queued again by Arca in a queue of this page's own
                 // (ARCA-OFF-009), numbered afresh.
                 page.Held.Remove(lockOf state.Folder) |> ignore
-                let kept = state.Queue.Entries |> List.map _.Sequence |> Set.ofList
-                page.Handed.AddRange(state.Queue.Entries |> List.filter unsent |> List.map _.Operation.IdempotencyKey)
+                // By idempotency key: `queue` may be numbered afresh.
+                let kept = state.Queue.Entries |> List.map _.Operation.IdempotencyKey |> Set.ofList
+                page.Handed.AddRange(state.Queue.Entries |> List.filter waits |> List.map _.Operation.IdempotencyKey)
                 // Decisions were counted by the old numbers.
                 page.Decided.Clear()
 
-                let added = queue.Entries |> List.filter (fun entry -> not (kept.Contains entry.Sequence))
+                let added = queue.Entries |> List.filter (fun entry -> not (kept.Contains entry.Operation.IdempotencyKey))
 
                 return
                     { state with
@@ -85,6 +86,16 @@ let persist (page: Page) (state: Opened) (queue: OfflineQueue) =
                         Owned = None
                         Note = Some note }
     }
+
+/// The queue without what is done with, for `persist` to keep.
+let tidy (page: Page) (state: Opened) =
+    let queue = tidied state.Folder page.Settled.Contains state.Queue
+
+    // Decisions were counted by the old numbers.
+    if queue.Entries.Length <> state.Queue.Entries.Length then
+        page.Decided.Clear()
+
+    queue
 
 /// How many times a queued change is sent before a moving repository
 /// becomes a conflict for the person.
@@ -141,7 +152,7 @@ and drain (page: Page) () : Async<Update.Msg list> =
                         page.InboxDeferred <- false
                         page.ReadInboxes ()
 
-                    let! state = save (OfflineQueue.prune state.Queue)
+                    let! state = save (tidy page state)
                     return messages @ [ sync page state false ]
                 | Some entry ->
                     let id = entry.Operation.IdempotencyKey
@@ -283,7 +294,7 @@ and drain (page: Page) () : Async<Update.Msg list> =
                                     return!
                                         finish
                                             fresh
-                                            (OfflineQueue.abandon entry.Sequence "it no longer fits what is stored" fresh.Queue)
+                                            (setAside entry.Sequence fresh.Queue)
                                             (fun saved -> refreshed page saved @ [ answer (Conflict divergences) ])
                                 | Ok again when isEmpty again ->
                                     // An earlier attempt landed: nothing is left to send.
@@ -296,7 +307,7 @@ and drain (page: Page) () : Async<Update.Msg list> =
                                     return!
                                         finish
                                             fresh
-                                            (OfflineQueue.abandon entry.Sequence "the repository kept changing" fresh.Queue)
+                                            (setAside entry.Sequence fresh.Queue)
                                             (fun saved -> refreshed page saved @ [ answer (Conflict [ Reconcile.KeptChanging ]) ])
                                 | Ok again ->
                                     let revised =

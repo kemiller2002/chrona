@@ -100,4 +100,4 @@
 | WI-0091 | Chrona 12e: judge a publication whose source month was not read (read the performer's months of the Summa screen's publications, so PublicationRecord.unsourced judges them), a Summa endpoint once Summa chooses one (another implementation of Transport.Endpoint; nothing recorded changes), and the real end-to-end check once Summa is deployed (Summa WI-0036); split from WI-0090 (CHX-170, CHX-340, CHX-390, CHX-450 remainders) | captured |  | medium |
 | WI-0092 | Sign in through the Fides central authority and reach GitHub through its Arca gateway (Fides 0.4.0, DF-FIDES-2026-0020) | complete |  | medium |
 | WI-0093 | Test period and billing rules that no test checked | complete |  | medium |
-| WI-0094 | Keep refused time held and never show it as saved | ready |  | medium |
+| WI-0094 | Keep refused time held and never show it as saved | complete |  | medium |

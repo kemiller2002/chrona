@@ -86,6 +86,18 @@ let ``scenario 11: void keeps the record and frees the time; restore rechecks ov
     Assert.Equal<Diagnostic list>([ IllegalTransition("Recorded", "restore") ], execute context restored (Restore("A1", 3)) |> refused)
 
 [<Fact>]
+let ``an entry with only a length splits on its own day whether or not this device knows its zone`` () =
+    let source = activity "A1" (9, 0) 90
+    let elsewhere = { source with Timing = DurationOnDate 90; Occurrence = { source.Occurrence with Zone = "Mars/Olympus" } }
+    let ledger = { empty with Activities = Map.ofList [ "A1", elsewhere ] }
+    let part id minutes = { ActivityId = id; Minutes = minutes; Classification = None; EvidenceIds = [] }
+    let split = execute context ledger (Split("A1", 1, [ part "A1a" 60; part "A1b" 30 ])) |> ok
+    Assert.Equal<(Timing * Occurrence) list>(
+        [ DurationOnDate 60, elsewhere.Occurrence; DurationOnDate 30, elsewhere.Occurrence ],
+        [ "A1a"; "A1b" ] |> List.map (fun id -> (get id split).Timing, (get id split).Occurrence)
+    )
+
+[<Fact>]
 let ``scenarios 12 and 14: split preserves total time, lineage and assigns evidence once`` () =
     let source = { activity "A1" (9, 0) 90 with Evidence = [ evidence "E1"; evidence "E2" ] }
     let ledger = run [ Record source ]

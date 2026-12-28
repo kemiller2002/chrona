@@ -77,7 +77,7 @@ let internal toggle (item: string) (on: bool) (items: string list) =
 let internal zoneOrProblem (model: Model) =
     match model.Zone with
     | Some zone -> Ok zone
-    | None -> Error [ InvalidTimeZone "unknown" ]
+    | None -> Error [ InvalidTimeZone UnknownZone ]
 
 let internal changed (before: Ledger.Ledger) (after: Ledger.Ledger) =
     after.Activities

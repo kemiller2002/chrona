@@ -227,9 +227,17 @@ let private apply (context: CommandContext) (ledger: Ledger) (command: Command) 
                           | None -> [])
                       |> List.distinct ]
 
-            if not problems.IsEmpty then
-                Error problems
-            else
+            // Parts with clock times keep the zone the source was recorded in;
+            // a length alone needs none.
+            let occurrenceAt =
+                match source.Timing with
+                | Interval _ -> tryZone source.Occurrence.Zone |> Result.map occurrence
+                | DurationOnDate _ -> Ok(fun _ -> source.Occurrence)
+
+            match problems, occurrenceAt with
+            | (_ :: _), _ -> Error problems
+            | [], Error unknown -> Error [ unknown ]
+            | [], Ok occurrenceAt ->
                 let starts =
                     parts |> List.scan (fun offset part -> offset + part.Minutes) 0 |> List.take parts.Length
 
@@ -238,9 +246,10 @@ let private apply (context: CommandContext) (ledger: Ledger) (command: Command) 
                     |> List.map (fun (part, offset) ->
                         let timing, occurrence =
                             match source.Timing with
-                            | Interval(start, _) ->
+                            | Interval(start, finish) ->
                                 let s = start.AddMinutes(float offset)
-                                Interval(s, s.AddMinutes(float part.Minutes)), occurrence context.Zone s
+                                // Never past the source's own end.
+                                Interval(s, min finish (s.AddMinutes(float part.Minutes))), occurrenceAt s
                             | DurationOnDate _ -> DurationOnDate part.Minutes, source.Occurrence
 
                         { source with

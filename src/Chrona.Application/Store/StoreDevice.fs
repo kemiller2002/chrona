@@ -25,6 +25,8 @@ open Chrona.Application.StorePage
 /// account opens offline and sees it in context.
 let leaveJob (page: Page) (choice: Update.UnsentChoice) (unsent: int) () =
     async {
+        page.ShowLater <- false
+
         match page.LastOpen with
         | None -> return []
         | Some(config, session, _) ->

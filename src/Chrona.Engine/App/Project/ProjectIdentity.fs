@@ -109,7 +109,7 @@ let internal identityView (model: Model) =
           (if model.Store.Conflicts.IsEmpty then
                "Reload when you are ready. Your unsent changes and your timer are kept; text typed into a form and not saved is not."
            else
-               "Resolve the changes not saved under More first: they live only in this page.")
+               "Resolve the changes not saved under More first.")
       text "storeFailure" (model.Store.Failure |> Option.defaultValue "")
       // Starting offline: the device's own timer and unsent changes (WI-0055).
       flag "offlineTimer" (identity.Mode = SignedInMode && model.Store.Failure.IsSome && UpdateDeviceTimer.hasKeptTimer model)

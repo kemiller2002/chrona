@@ -420,6 +420,27 @@ let afterCommit (page: Page) (state: Opened) (operation: Operation) (receipt: Co
     }
 
 /// Others' independent changes are shown once nothing of this page's own
-/// is waiting to be decided; unsent changes are shown over them.
-let refreshed (page: Page) (state: Opened) =
-    if page.Jobs.Count = 0 then [ Update.StoreOpened(contents state) ] else []
+/// is waiting to be decided; unsent changes are shown over them. While
+/// something waits they are shown right after it, or a refused change would
+/// stay on the page as recorded.
+let rec refreshed (page: Page) (state: Opened) : Update.Msg list =
+    if page.Jobs.Count = 0 then
+        [ Update.StoreOpened(contents state) ]
+    else
+        if not page.ShowLater then
+            page.ShowLater <- true
+            serial page (showJob page)
+
+        []
+
+/// Shows the records as they are by now, unless they were opened again or the
+/// account left meanwhile (`ShowLater` is then no longer set).
+and private showJob (page: Page) () =
+    async {
+        let due = page.ShowLater
+        page.ShowLater <- false
+
+        match page.Opened with
+        | Some state when due -> return refreshed page state
+        | _ -> return []
+    }

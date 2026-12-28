@@ -75,31 +75,35 @@ let internal keepStored (caseId: string) (model: Model) =
     | Some _ ->
         { clear ConflictForm (withoutCase caseId model) with
             Announcement = "Your change was set aside. What is stored stays." },
-        []
+        [ SettleChange caseId ]
     | None -> model, []
+
+/// Sends a refused change, or what is left of it, as a new one: the store
+/// decides it again on what is stored then. `model` no longer holds its case.
+/// Refused where the person may not make it now (3).
+let private sendAgain (ctx: Ctx) (request: StoreRequest) (model: Model) =
+    let refusals =
+        requestNeeds request
+        |> List.choose (fun capability ->
+            match Access.authorize model.Roster model.Session.OrganizationId model.Session.ActorId capability with
+            | Ok() -> None
+            | Error refusal -> Some refusal)
+
+    match refusals with
+    | [] ->
+        let request = { request with CommitId = ctx.NewId "COMMIT" }
+        let next = applyRequest request model
+        Ok({ next with Store = { next.Store with Pending = next.Store.Pending @ [ request ] } }, [ Store request ])
+    | refusals -> Error refusals
 
 /// Sends a change again that was refused only because the repository kept
 /// moving: the store decides it again on what is stored then.
 let internal retryChange (ctx: Ctx) (caseId: string) (model: Model) =
     match findCase caseId model with
     | Some case when case.Divergences = [ Reconcile.KeptChanging ] ->
-        let refusals =
-            requestNeeds case.Request
-            |> List.choose (fun capability ->
-                match Access.authorize model.Roster model.Session.OrganizationId model.Session.ActorId capability with
-                | Ok() -> None
-                | Error refusal -> Some refusal)
-
-        match refusals with
-        | [] ->
-            let request = { case.Request with CommitId = ctx.NewId "COMMIT" }
-            let next = applyRequest request (clear ConflictForm (withoutCase caseId model))
-
-            { next with
-                Store = { next.Store with Pending = next.Store.Pending @ [ request ] }
-                Announcement = "Trying your change again." },
-            [ Store request ]
-        | refusals -> withProblems ConflictForm refusals model, []
+        match sendAgain ctx case.Request (clear ConflictForm (withoutCase caseId model)) with
+        | Ok(next, effects) -> { next with Announcement = "Trying your change again." }, effects @ [ SettleChange caseId ]
+        | Error refusals -> withProblems ConflictForm refusals model, []
     | _ -> model, []
 
 /// The local wall-clock text a form shows for an instant.
@@ -107,13 +111,50 @@ let internal formTime (zone: Zone) (instant: DateTimeOffset) =
     let local = occurrence zone instant
     Format.isoDate local.LocalDate, local.LocalTime.ToString("HH:mm", Globalization.CultureInfo.InvariantCulture)
 
+/// Whether one entry of a change can be redone apart from the rest: it is the
+/// only one, or all are new entries that do not depend on each other. The
+/// parts of a split or merge, or of a decided observation, stand together.
+let internal separable (request: StoreRequest) =
+    request.Activities.Length < 2
+    || (request.Candidates.IsEmpty && request.Reviews.IsEmpty && request.Activities |> List.forall (fun a -> a.Revision = 1))
+
+/// What is left of a change without one of its entries, and without what was
+/// audited of that entry alone. None: nothing is.
+let private without (activityId: string) (request: StoreRequest) =
+    match request.Activities |> List.filter (fun a -> a.ActivityId <> activityId) with
+    | [] -> None
+    | rest ->
+        Some
+            { request with
+                Activities = rest
+                Audit = request.Audit |> List.filter (fun audited -> audited.Entry.ActivityIds <> [ activityId ]) }
+
 /// The person redoes their version of one activity on what is stored now,
 /// through the usual forms and rules: a changed classification goes into
 /// the correction form of the current version; new time that overlapped
-/// goes back into the manual entry form. The change is then theirs to save.
-let internal redoChange (caseId: string) (activityId: string) (model: Model) =
+/// goes back into the manual entry form. The change is then theirs to save;
+/// its other entries are sent again, and decided on what is stored then.
+let internal redoChange (ctx: Ctx) (caseId: string) (activityId: string) (model: Model) =
+    let case = findCase caseId model |> Option.filter (fun case -> separable case.Request)
+
+    /// The case is settled: the entry is in a form, the rest is on its way.
+    let settled (activityId: string) (announcement: string) =
+        match case |> Option.bind (fun case -> without activityId case.Request) with
+        | None -> Ok({ clear ConflictForm (withoutCase caseId model) with Announcement = announcement }, [ SettleChange caseId ])
+        | Some rest ->
+            sendAgain ctx rest (clear ConflictForm (withoutCase caseId model))
+            |> Result.map (fun (next, effects) ->
+                { next with Announcement = $"{announcement} The other entries of that change are being saved." }, effects @ [ SettleChange caseId ])
+
+    let opened (place: Places.Place) (result: Result<Model * Effect list, Diagnostic list>) (form: Model -> Model) =
+        match result with
+        | Error refusals -> withProblems ConflictForm refusals model, []
+        | Ok(next, effects) ->
+            let moved, more = navigate place (form next)
+            moved, more @ effects
+
     let divergence =
-        findCase caseId model
+        case
         |> Option.bind (fun case ->
             case.Divergences
             |> List.tryFind (function
@@ -127,17 +168,12 @@ let internal redoChange (caseId: string) (activityId: string) (model: Model) =
 
         match openDetail model activityId with
         | Some current when model.Ledger.Activities[activityId].Record = Recorded ->
-            let next = clear ConflictForm (withoutCase caseId model)
-
-            navigate
+            opened
                 (Places.Entry(activityId, Some mine.Occurrence.LocalDate))
-                { next with
-                    Detail = Some { current with Amend = ofClassification mine.Classification }
-                    Announcement = "Your version is in the correction form, on the current record. Save it to apply it." }
+                (settled activityId "Your version is in the correction form, on the current record. Save it to apply it.")
+                (fun next -> { next with Detail = Some { current with Amend = ofClassification mine.Classification } })
         | _ -> model, []
     | Some(Reconcile.OverlapsStored(mine, _)), Some zone when mine.Revision = 1 ->
-        let next = clear ConflictForm (withoutCase caseId model)
-
         let startDate, startTime, endDate, endTime =
             match mine.Timing with
             | Interval(start, finish) ->
@@ -148,17 +184,18 @@ let internal redoChange (caseId: string) (activityId: string) (model: Model) =
                 let date = Format.isoDate mine.Occurrence.LocalDate
                 date, "", date, ""
 
-        navigate
+        opened
             Places.Track
-            { next with
-                Manual =
-                    { Classification = ofClassification mine.Classification
-                      StartDate = startDate
-                      StartTime = startTime
-                      EndDate = endDate
-                      EndTime = endTime
-                      Reason = defaultArg mine.Reason "" }
-                Announcement = "Your entry is back in the form. Change its time so it no longer overlaps, then save it." }
+            (settled mine.ActivityId "Your entry is back in the form. Change its time so it no longer overlaps, then save it.")
+            (fun next ->
+                { next with
+                    Manual =
+                        { Classification = ofClassification mine.Classification
+                          StartDate = startDate
+                          StartTime = startTime
+                          EndDate = endDate
+                          EndTime = endTime
+                          Reason = defaultArg mine.Reason "" } })
     | _ -> model, []
 
 /// The person accepts a record of theirs edited outside Chrona, after it

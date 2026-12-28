@@ -24,15 +24,16 @@ open Chrona.Application.StoreSync
 open Chrona.Application.StoreHolding
 open Chrona.Application.StoreOpening
 
-/// This page's own unsent changes, carried into the records opened next:
+/// This page's own unsent and undecided changes, carried into the records opened next:
 /// where this tab keeps nothing in the browser, they live only here.
 let carriedOver (page: Page) () =
     match page.Opened with
-    | Some state when state.Owned.IsNone -> state.Queue.Entries |> List.filter unsent
+    | Some state when state.Owned.IsNone -> state.Queue.Entries |> List.filter waits
     | _ -> []
 
 let openJob (page: Page) (config: Deployment.DeploymentConfig) (session: Session) (dates: DateOnly list) () =
     async {
+        page.ShowLater <- false
         let carried = carriedOver page ()
 
         let! fresh = openFresh page config session dates carried
@@ -78,6 +79,33 @@ let confirmJob (page: Page) () =
         | None -> return [ Update.StoreUnavailable "There is nothing to confirm." ]
     }
 
+/// Keeps a change refused before it was queued with the unsent ones, for the
+/// person to decide: it is never sent, so what it would write is made on
+/// nothing stored. One that writes nothing on its own (removing a member who
+/// is gone already) is not kept.
+let keepUndecided (page: Page) (state: Opened) (request: StoreRequest) =
+    async {
+        let operation =
+            match StoredChanges.changes Stored.empty (changeOf request), operationContext state.Session request.CommitId (page.Now ()) with
+            | Ok changes, Ok context -> Storage.operation state.Folder context "save changes" changes |> Result.toOption
+            | _ -> None
+
+        let queued =
+            match operation, accountOf state.Session with
+            | Some operation, Some who ->
+                match OfflineQueue.enqueueFor who.Account (page.Now ()) operation state.Queue with
+                | Ok(queue, sequence) -> setAside sequence queue |> Result.toOption
+                | Error _ -> None
+            | _ -> None
+
+        match queued with
+        | None -> return state
+        | Some queue ->
+            let! saved = persist page state queue
+            page.Opened <- Some saved
+            return saved
+    }
+
 let commitJob (page: Page) (request: StoreRequest) () =
     async {
         let answer outcome = [ Update.StoreAnswered(request.CommitId, outcome) ]
@@ -117,7 +145,9 @@ let commitJob (page: Page) (request: StoreRequest) () =
                 let real = release state.Stored
 
                 match Reconcile.decide (release (shown state)) (changeOf request) with
-                | Error divergences -> return refreshed page state @ answer (Conflict divergences)
+                | Error divergences ->
+                    let! state = keepUndecided page state request
+                    return refreshed page state @ answer (Conflict divergences) @ [ sync page state page.Retrying ]
                 | Ok changed when isEmpty changed -> return answer Committed
                 | Ok changed ->
                     match StoredChanges.changes real changed, operationContext state.Session request.CommitId (page.Now ()) with

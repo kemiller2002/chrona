@@ -122,7 +122,7 @@ let internal onEvent (ctx: Ctx) (name: string) (key: string option) (value: stri
         | _ -> refine (Places.Day(selectedDate model, project)) model
     | "keepStored" -> keepStored (defaultArg key value) model
     | "retryChange" -> retryChange ctx (defaultArg key value) model
-    | "redoChange" -> redoChange (defaultArg key "") value model
+    | "redoChange" -> redoChange ctx (defaultArg key "") value model
     | "acceptOutsideEdit" -> acceptOutsideEdit ctx (defaultArg key value) model
     | "rebuildIndex" ->
         match model.Store.Kind with

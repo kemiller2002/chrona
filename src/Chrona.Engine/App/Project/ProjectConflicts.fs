@@ -52,9 +52,10 @@ let internal divergenceText (model: Model) (divergence: Reconcile.Divergence) =
     | Reconcile.PeriodsChanged _ -> "The organization's period settings were changed elsewhere first. Review them under More and save again."
     | Reconcile.KeptChanging -> "The records kept changing elsewhere while it was being saved. Nothing was found wrong with it."
 
-/// The divergence the person can redo through a form, if any.
+/// The divergence the person can redo through a form, if any: none for one
+/// entry of a change whose entries stand together.
 let internal redoable (model: Model) (case: ConflictCase) =
-    case.Divergences
+    (if UpdateResolving.separable case.Request then case.Divergences else [])
     |> List.tryPick (function
         | Reconcile.ActivityChanged(mine, Some _) ->
             match model.Ledger.Activities.TryFind mine.ActivityId with

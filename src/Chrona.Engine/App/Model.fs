@@ -27,6 +27,10 @@ open Chrona.Engine.App.ModelForms
 [<Literal>]
 let Development = "development"
 
+/// The zone named while the device has not said its own yet.
+[<Literal>]
+let UnknownZone = "unknown"
+
 /// The page's own address (its origin and path), for a link that opens a
 /// place from anywhere. Never its query: a sign-in callback's code and state
 /// were there.

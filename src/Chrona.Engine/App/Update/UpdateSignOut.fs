@@ -24,8 +24,8 @@ open Chrona.Engine.App.UpdateDeviceTimer
 open Chrona.Engine.App.UpdateSession
 
 /// This account's changes that have not reached GitHub: those waiting to be
-/// sent, and those not saved because the records moved (kept only in this
-/// page until resolved).
+/// sent, and those not saved because the records moved, until the person
+/// decides them.
 let unsentCount (model: Model) =
     model.Store.Pending.Length + model.Store.Conflicts.Length
 
@@ -38,10 +38,12 @@ let internal policy (model: Model) =
     model.Deployment |> Option.map _.SharedDevice |> Option.defaultValue Deployment.Ask
 
 /// Keeping them on this device for this account: only where the deployment
-/// allows it, and only for changes the device can keep (a change not saved
-/// because the records moved lives only in this page).
+/// allows it, and only for changes the device can keep (one not saved because
+/// the records moved is kept with the unsent ones, where the browser can).
 let canKeepUnsent (model: Model) =
-    policy model = Deployment.Ask && model.Store.Conflicts.IsEmpty && unsentWork model > 0
+    policy model = Deployment.Ask
+    && (model.Store.Conflicts.IsEmpty || model.Store.Sync.KeptInBrowser)
+    && unsentWork model > 0
 
 /// Clearing Chrona's data from this browser: where records were read from
 /// GitHub, and only when nothing of this account's would be lost with it.

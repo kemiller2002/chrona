@@ -23,6 +23,58 @@ open Chrona.Application.StorePage
 open Chrona.Application.StoreReads
 open Chrona.Application.StoreSync
 
+/// The refused changes this browser kept for the person, told again: each is
+/// decided on what is stored now, so the person sees why it was refused.
+/// None is sent: one that fits by now waits for the person to try it again,
+/// and one found stored needs no decision.
+let undecidedAgain (page: Page) (state: Opened) =
+    async {
+        let kept =
+            state.Queue.Entries
+            |> List.filter (fun entry -> undecided entry && not (page.Settled.Contains entry.Operation.IdempotencyKey))
+            |> List.choose (requestOf state.Folder)
+
+        // The months they touch are read first, where GitHub can be reached.
+        let unread =
+            kept
+            |> List.collect _.Activities
+            |> List.map _.Occurrence.LocalDate
+            |> List.filter (fun date -> not (state.Months.Contains(monthOf date)))
+
+        let! state =
+            match state.Basis with
+            | ReadAt _ when not unread.IsEmpty ->
+                async {
+                    let! wider = refresh page state unread
+                    return Result.defaultValue state wider
+                }
+            | _ -> async.Return state
+
+        let outcome (request: StoreRequest) =
+            match Reconcile.decide state.Stored (changeOf request) with
+            | Error divergences -> Conflict divergences
+            | Ok changed when isEmpty changed ->
+                page.Settled.Add request.CommitId |> ignore
+                Committed
+            | Ok _ -> Conflict [ Reconcile.KeptChanging ]
+
+        let answers = kept |> List.map (fun request -> Update.StoreAnswered(request.CommitId, outcome request))
+        return state, (if kept.IsEmpty then [] else Update.StoreResumed kept :: answers)
+    }
+
+/// The person decided a refused change: this browser forgets it.
+let settleJob (page: Page) (commitId: string) () =
+    async {
+        page.Settled.Add commitId |> ignore
+
+        match page.Opened with
+        | Some state when state.Queue.Entries |> List.exists (fun entry -> undecided entry && entry.Operation.IdempotencyKey = commitId) ->
+            let! saved = persist page state (tidy page state)
+            page.Opened <- Some saved
+            return [ sync page saved page.Retrying ]
+        | _ -> return []
+    }
+
 /// The records are open: unsent changes this browser kept for this
 /// person are laid over them and sent, in order, after the first render
 /// (20, 23). Another account's unsent changes are never sent with this
@@ -48,7 +100,7 @@ let ready (page: Page) (state: Opened) =
                 // This page's own unsent changes (made from the read cache,
                 // or in the page while another tab held the queue) follow
                 // what is kept.
-                let mine = state.Queue.Entries |> List.filter unsent
+                let mine = state.Queue.Entries |> List.filter waits
 
                 match result with
                 | Ok None when mine.IsEmpty -> return kept
@@ -108,26 +160,28 @@ let ready (page: Page) (state: Opened) =
 
         page.Opened <- Some state
         page.RetryMs <- FirstRetryMs
+        let! state, refused = undecidedAgain page state
         let resumed = state.Queue.Entries |> List.filter unsent |> List.choose (requestOf state.Folder)
 
         match state.Basis with
         // From the read cache: GitHub is tried again after a back-off.
         | CachedAt _ ->
             scheduleRetry page ()
-            return [ Update.StoreOpened(contents state); Update.StoreResumed resumed; sync page state true ]
+            return [ Update.StoreOpened(contents state); Update.StoreResumed resumed ] @ refused @ [ sync page state true ]
         | ReadAt _ when resumed.IsEmpty ->
             page.ReadInboxes ()
-            return [ Update.StoreOpened(contents state); sync page state false ]
+            return [ Update.StoreOpened(contents state) ] @ refused @ [ sync page state false ]
         | ReadAt _ ->
             page.InboxDeferred <- true
             serial page (drain page)
-            return [ Update.StoreOpened(contents state); Update.StoreResumed resumed; sync page state false ]
+            return [ Update.StoreOpened(contents state); Update.StoreResumed resumed ] @ refused @ [ sync page state false ]
     }
 
 /// Signing out discards this account's unsent changes from this device,
 /// as the person confirmed (WI-0058). Another account's are untouched,
 /// and so is an entry that may have landed (in flight, outcome unknown):
-/// it stays to be reconciled, never dropped (Arca's LCP-070 rule). The
+/// it stays to be reconciled, never dropped (Arca's LCP-070 rule). Refused
+/// changes kept for the person go too, being theirs to discard. The
 /// account is Chrona's actor id, never a display name.
 let discardJob (page: Page) () =
     async {
@@ -143,7 +197,15 @@ let discardJob (page: Page) () =
                 // Arca discards (pending, conflicted and refused entries
                 // only); whose each entry is, is Chrona's `ownerOf`, which
                 // also reads an entry from before Arca 0.4.0 by its actor.
-                let kept, count = OfflineQueue.discardUnsent (belongsTo who) state.Queue
+                let refused =
+                    state.Queue.Entries
+                    |> List.filter (fun entry -> undecided entry && belongsTo who entry)
+                    |> List.map _.Operation.IdempotencyKey
+                    |> Set.ofList
+
+                let rest, waiting = OfflineQueue.discardUnsent (belongsTo who) state.Queue
+                let kept = tidied state.Folder refused.Contains rest
+                let count = waiting + refused.Count
 
                 match state.Owned with
                 | Some owned ->
@@ -173,7 +235,7 @@ let adoptJob (page: Page) (owned: Arca.Limen.OwnedQueue) (lock: string) () =
         match page.Opened with
         | Some state when lockOf state.Folder = lock ->
             page.Held[lock] <- owned
-            let mine = state.Queue.Entries |> List.filter unsent
+            let mine = state.Queue.Entries |> List.filter waits
             let! loaded = owned.Store.Load()
             let here = { state with Holder = HeldHere; Note = None; Notice = noticeOf owned }
 
@@ -210,15 +272,13 @@ let adoptJob (page: Page) (owned: Arca.Limen.OwnedQueue) (lock: string) () =
 
                 let! state = persist page here queue
                 page.Opened <- Some state
+                let! state, refused = undecidedAgain page state
                 let resumed = before.Entries |> List.filter unsent |> List.choose (requestOf state.Folder)
 
                 if queue.Entries |> List.exists unsent then
                     serial page (drain page)
 
-                return
-                    [ Update.StoreOpened(contents state)
-                      Update.StoreResumed resumed
-                      sync page state false ]
+                return [ Update.StoreOpened(contents state); Update.StoreResumed resumed ] @ refused @ [ sync page state false ]
         | _ ->
             // The records closed or moved on meanwhile: let it go.
             do! owned.Release()
@@ -377,7 +437,7 @@ let lostJob (page: Page) () =
         | Some state when state.Holder = HeldHere && state.Owned.IsSome ->
             page.Held.Remove(lockOf state.Folder) |> ignore
             // Everything this tab held was kept: it is the other tab's now.
-            page.Handed.AddRange(state.Queue.Entries |> List.filter unsent |> List.map _.Operation.IdempotencyKey)
+            page.Handed.AddRange(state.Queue.Entries |> List.filter waits |> List.map _.Operation.IdempotencyKey)
 
             let state =
                 { state with

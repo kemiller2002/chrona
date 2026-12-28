@@ -61,7 +61,7 @@ let internal timer (model: Model) =
       text
           "timerStarted"
           (active
-           |> Option.map (fun t -> $"Started at {localClock model (List.head t.Segments).Start} · exact elapsed time")
+           |> Option.map (fun t -> $"Started at {timerClock model t (List.head t.Segments).Start} · exact elapsed time")
            |> Option.defaultValue "Elapsed time comes from the start and stop instants, never a counter.")
       items "timerRecent" (recentRows model)
       items "timerTypeOptions" (options model Reference.ActivityType model.TimerDraft.ActivityTypeId)
@@ -85,8 +85,8 @@ let internal completion (model: Model) =
             let last = stopped.Timer.Segments |> List.last
 
             [ text "stoppedTotal" (Format.minutes stopped.TotalMinutes)
-              text "stoppedStarted" (localClock model first.Start)
-              text "stoppedStopped" (last.Finish |> Option.map (localClock model) |> Option.defaultValue "")
+              text "stoppedStarted" (timerClock model stopped.Timer first.Start)
+              text "stoppedStopped" (last.Finish |> Option.map (timerClock model stopped.Timer) |> Option.defaultValue "")
               text "stoppedPieces" (if stopped.Pieces.Length > 1 then $"Recorded as {stopped.Pieces.Length} activities: one per run and business day." else "Recorded as one activity.")
               flag "stoppedNeedsReview" stopped.NeedsReview.IsSome
               text "stoppedReviewText" (stopped.NeedsReview |> Option.map (describe model) |> Option.defaultValue "") ]

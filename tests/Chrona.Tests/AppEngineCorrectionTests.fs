@@ -114,6 +114,26 @@ let ``a split shares the exact minutes and assigns each piece of evidence once``
     Assert.StartsWith("Replaced by \"First\" (20m), \"First\" (40m)", textOf "detailReplacedBy" split)
 
 [<Fact>]
+let ``a split keeps the entry's own zone and clock time when the device is elsewhere`` () =
+    let id = activityId "First" withThree
+    let split = [ start, ui "splitFirst" "20"; start, ui "splitSecond" "40"; start, ui "saveSplit" "" ]
+    let opened (model: Model) = play [ start, EnvironmentDescribed "Asia/Tokyo"; start, LocationMoved $"#/entries/{id}?on=2026-10-08" ] model |> fst
+    let parts (model: Model) = model.Ledger.Activities |> Map.toList |> List.map snd |> List.filter (fun a -> a.Lineage = [ id ])
+
+    let model, _ = opened withThree |> play split
+    Assert.Equal<(string * DateOnly * TimeOnly * int) list>(
+        [ "America/New_York", DateOnly(2026, 10, 8), TimeOnly(9, 0), 20; "America/New_York", DateOnly(2026, 10, 8), TimeOnly(9, 20), 40 ],
+        parts model |> List.map (fun a -> a.Occurrence.Zone, a.Occurrence.LocalDate, a.Occurrence.LocalTime, a.Minutes) |> List.sort
+    )
+
+    // A zone this device does not know is refused, never replaced by its own.
+    let elsewhere (a: Activity.Activity) = { a with Occurrence = { a.Occurrence with Zone = "Mars/Olympus" } }
+    let unknown = { withThree with Ledger = { withThree.Ledger with Activities = withThree.Ledger.Activities |> Map.change id (Option.map elsewhere) } }
+    let refused, _ = opened unknown |> play split
+    Assert.Equal<Diagnostic list>([ InvalidTimeZone "Mars/Olympus" ], refused.Problems[SplitForm])
+    Assert.Empty(parts refused)
+
+[<Fact>]
 let ``only adjacent activities merge; the originals are kept, superseded`` () =
     let first, second, third = activityId "First" withThree, activityId "Second" withThree, activityId "Third" withThree
     let gap, _ = play [ start, check "mergeSelect" first true; start, check "mergeSelect" third true; start, ui "saveMerge" "" ] withThree

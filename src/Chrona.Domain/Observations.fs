@@ -246,81 +246,103 @@ let proposal (activityTypeId: string) (businessPurpose: string) (observation: Ob
       Description = defaultArg observation.Description ""
       BusinessPurpose = businessPurpose }
 
-/// The activity an accepted observation becomes. Every ordinary rule still
-/// applies when it is recorded (overlap, classification, reference data).
-let private activityFrom (context: DecisionContext) (candidate: Candidate) (classification: Classification) (activityId: string) : Result<Activity, Diagnostic list> =
+/// The activities an accepted observation becomes: one for each business day
+/// it was worked on. Every ordinary rule still applies when they are recorded
+/// (overlap, classification, reference data).
+let private activitiesFrom (context: DecisionContext) (candidate: Candidate) (classification: Classification) (activityId: string) : Result<Activity list, Diagnostic list> =
     let o = candidate.Observation
 
-    let timing =
+    let parts =
         match o.Timing with
         | ObservedInterval(start, finish) ->
-            minutesBetween start finish |> Result.map (fun minutes -> Interval(start, finish), minutes, occurrence context.Zone start)
+            minutesBetween start finish
+            |> Result.bind (fun minutes ->
+                let date = (occurrence context.Zone start).LocalDate
+                let dayStart, dayEnd = dayBounds context.Zone date
+
+                // Longer than a day is no one's working time.
+                if minutes > int (dayEnd - dayStart).TotalMinutes then
+                    Error(DailyCapacityExceeded(date.ToString "yyyy-MM-dd", minutes))
+                else
+                    Timer.observedPieces context.Zone start finish minutes
+                    |> List.map (fun piece -> Interval(piece.Start, piece.Finish), piece.Minutes, piece.Occurrence)
+                    |> Ok)
         | ObservedDuration minutes ->
             let date = (occurrence context.Zone o.ObservedAt).LocalDate
             let dayStart, _ = dayBounds context.Zone date
-            Ok(DurationOnDate minutes, minutes, { occurrence context.Zone dayStart with LocalDate = date })
+            Ok [ DurationOnDate minutes, minutes, { occurrence context.Zone dayStart with LocalDate = date } ]
 
-    timing
+    parts
     |> Result.mapError List.singleton
-    |> Result.map (fun (timing, minutes, occurs) ->
-        { ActivityId = activityId
-          OrganizationId = o.OrganizationId
-          ActorId = defaultArg o.ActorId context.Ledger.Performer
-          Occurrence = occurs
-          Timing = timing
-          Minutes = minutes
-          Classification = classification
-          EntryMethod = Imported o.SourceSystem
-          // Whether imported time is billable is a person's decision.
-          Billability = PendingClassification
-          BillingReference = noBillingReference
-          Record = Recorded
-          Review = Unsubmitted
-          Publication = Unpublished
-          Revision = 1
-          CreatedAt = context.Ledger.At
-          LastChangedAt = context.Ledger.At
-          Reason = None
-          WorkItemRef = o.WorkItemId
-          ExternalRef = o.ExternalUrl
-          Evidence =
-            o.Evidence
-            |> List.mapi (fun index (kind, reference) ->
-                { Id = $"{activityId}-EV{index + 1}"
-                  Url = (if reference.StartsWith "http" then reference else "")
-                  Kind = kind
-                  Label = reference
-                  CapturedAt = o.ObservedAt
-                  Hash = None
-                  // Evidence from an observation comes from its producer.
-                  Source = Some o.SourceSystem
-                  Notes = None })
-          Lineage = []
-          Source =
-            Some
-                { SourceSystem = o.SourceSystem
-                  ObservationId = o.ObservationId
-                  ExternalUrl = o.ExternalUrl
-                  IngestedAt = candidate.ReceivedAt } })
+    |> Result.map (
+        List.mapi (fun index (timing, minutes, occurs) ->
+            { ActivityId = (if index = 0 then activityId else $"{activityId}-{index + 1}")
+              OrganizationId = o.OrganizationId
+              ActorId = defaultArg o.ActorId context.Ledger.Performer
+              Occurrence = occurs
+              Timing = timing
+              Minutes = minutes
+              Classification = classification
+              EntryMethod = Imported o.SourceSystem
+              // Whether imported time is billable is a person's decision.
+              Billability = PendingClassification
+              BillingReference = noBillingReference
+              Record = Recorded
+              Review = Unsubmitted
+              Publication = Unpublished
+              Revision = 1
+              CreatedAt = context.Ledger.At
+              LastChangedAt = context.Ledger.At
+              Reason = None
+              WorkItemRef = o.WorkItemId
+              ExternalRef = o.ExternalUrl
+              // The first part carries the evidence, so none counts twice.
+              Evidence =
+                (if index = 0 then o.Evidence else [])
+                |> List.mapi (fun index (kind, reference) ->
+                    { Id = $"{activityId}-EV{index + 1}"
+                      Url = (if reference.StartsWith "http" then reference else "")
+                      Kind = kind
+                      Label = reference
+                      CapturedAt = o.ObservedAt
+                      Hash = None
+                      // Evidence from an observation comes from its producer.
+                      Source = Some o.SourceSystem
+                      Notes = None })
+              Lineage = []
+              Source =
+                Some
+                    { SourceSystem = o.SourceSystem
+                      ObservationId = o.ObservationId
+                      ExternalUrl = o.ExternalUrl
+                      IngestedAt = candidate.ReceivedAt } })
+    )
 
-/// Accepts a candidate as one activity, classified as the reviewer says.
-/// A classification that changes what the observation proposed (project or
-/// description) is AcceptedWithChanges (26). The ledger records the activity
-/// under its ordinary rules; a refusal leaves the candidate as it was.
+/// Accepts a candidate as an activity, classified as the reviewer says, or
+/// as one on each business day when the work crossed midnight: `activityId`
+/// names the first, and the ids of the others are made from it. A
+/// classification that changes what the observation proposed (project or
+/// description) is AcceptedWithChanges (26). The ledger records them all
+/// under its ordinary rules, or none; a refusal leaves the candidate as it
+/// was.
 let accept (context: DecisionContext) (activityId: string) (candidateId: string) (expectedRevision: int) (classification: Classification) (inbox: Inbox) (ledger: Ledger.Ledger) =
     find inbox candidateId expectedRevision
     |> Result.bind (fun candidate ->
-        activityFrom context candidate classification activityId
-        |> Result.bind (fun activity ->
-            Ledger.execute { context.Ledger with Source = $"observation:{candidate.Observation.SourceSystem}" } ledger (Ledger.Record activity)
+        activitiesFrom context candidate classification activityId
+        |> Result.bind (fun activities ->
+            let recording = { context.Ledger with Source = $"observation:{candidate.Observation.SourceSystem}" }
+
+            activities
+            |> List.fold (fun state activity -> state |> Result.bind (fun next -> Ledger.execute recording next (Ledger.Record activity))) (Ok ledger)
             |> Result.map (fun next ->
                 let proposed = proposal classification.ActivityTypeId classification.BusinessPurpose candidate.Observation
+                let ids = activities |> List.map _.ActivityId
 
                 let disposition =
                     if classification.ProjectId = proposed.ProjectId && classification.Description = proposed.Description then
-                        Accepted [ activityId ]
+                        Accepted ids
                     else
-                        AcceptedWithChanges [ activityId ]
+                        AcceptedWithChanges ids
 
                 { inbox with Candidates = inbox.Candidates.Add(candidateId, decide context candidate disposition) }, next)))
 

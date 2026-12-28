@@ -76,6 +76,7 @@ let describe (model: Model) (diagnostic: Diagnostic) =
     | ReasonRequiredForHistoricalEntry -> "Say why you are entering this after the fact: it is for an earlier day."
     | AmbiguousLocalTime -> "That time happens twice on this date (the clocks go back). Choose a time outside the repeated hour."
     | InvalidLocalTime -> "That time does not exist on this date (the clocks go forward). Choose another time."
+    | InvalidTimeZone zone when zone <> UnknownZone -> $"This device does not know the time zone \"{zone}\" this time belongs to, so nothing was changed. Try again on a device that does."
     | InvalidTimeZone _ -> "Chrona does not know your time zone yet. Try again in a moment."
     | OverlapsActivity id ->
         match model.Ledger.Activities.TryFind id with

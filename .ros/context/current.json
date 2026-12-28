@@ -4,7 +4,7 @@
   "repository": "chrona",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-13T23:27:16.701Z",
-  "updatedAt": "2026-12-28T13:57:22Z",
+  "updatedAt": "2026-12-28T13:57:27Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3917,13 +3917,44 @@
     {
       "id": "WI-0095",
       "type": "task",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-12-28T13:57:22Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Chrona.Engine/App/Update/UpdateHeldTimers.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Chrona.Tests/HeldTimerTests.fs"
+        }
+      ],
+      "updatedAt": "2026-12-28T13:57:27Z",
       "telemetryExecutionIds": [
         "EXE-20261228T135722998Z-f8e5c1fb"
-      ]
+      ],
+      "latestCheckpoint": {
+        "id": "9265159e1703f705493ff52b",
+        "recordedAt": "2026-12-28T13:57:26Z",
+        "executionId": "EXE-20261228T135722998Z-f8e5c1fb",
+        "repository": "chrona",
+        "branch": "claude/keep-held-timers",
+        "commit": "13e18fd225c8b42482d37476233b98b8322ec76d",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/chrona"
+        },
+        "remoteBranch": "claude/keep-held-timers",
+        "remoteCommit": "13e18fd225c8b42482d37476233b98b8322ec76d",
+        "summary": "Every stopped timer is held until decided, across tabs and failed writes; 619 tests pass",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-28T13:57:27Z",
+      "conclusion": "Every stopped timer is held until decided, across tabs and failed writes; 619 tests pass"
     }
   ]
 }

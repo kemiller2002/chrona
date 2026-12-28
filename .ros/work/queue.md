@@ -101,4 +101,4 @@
 | WI-0092 | Sign in through the Fides central authority and reach GitHub through its Arca gateway (Fides 0.4.0, DF-FIDES-2026-0020) | complete |  | medium |
 | WI-0093 | Test period and billing rules that no test checked | complete |  | medium |
 | WI-0094 | Keep refused time held and never show it as saved | complete |  | medium |
-| WI-0095 | Keep every held timer until the person saves or discards it | ready |  | medium |
+| WI-0095 | Keep every held timer until the person saves or discards it | complete |  | medium |

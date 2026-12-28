@@ -38,8 +38,13 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
     let mutable offline = false
     /// GitHub refuses this account the repository, with this reason.
     let mutable refusing: string option = None
+    /// GitHub refuses every write for good (no write access, for example).
+    let mutable forbidding: StorageFailure option = None
     /// The next commit lands, and the connection drops before its answer.
     let mutable dropAnswer = false
+    /// The next commit is lost on its way, and the connection with it: the
+    /// page hears nothing, and nothing was written.
+    let mutable loseCommit = false
     /// After the dropped answer, GitHub cannot be reached either.
     let mutable disconnect = false
     /// Waits the store asked for (its back-off), not yet over.
@@ -87,6 +92,8 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
 
                         if offline || unreachableAttempt = Some attempts then
                             return! unreachable ()
+                        elif forbidding.IsSome then
+                            return Error forbidding.Value
                         else
                             if beaten > 0 then
                                 beaten <- beaten - 1
@@ -98,7 +105,25 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
 
                                 github.WriteExternally(location, path, Some "a file written elsewhere")
 
-                            let! result = real.Commit operation
+                            let! result =
+                                if loseCommit then
+                                    loseCommit <- false
+                                    offline <- true
+
+                                    async {
+                                        let! at = real.ChangeToken operation.Namespace
+
+                                        return
+                                            Error(
+                                                StorageFailure.OutcomeUnknown
+                                                    { IdempotencyKey = operation.Metadata.IdempotencyKey
+                                                      Base = ok at
+                                                      Candidate = None
+                                                      Revisions = Map.empty }
+                                            )
+                                    }
+                                else
+                                    real.Commit operation
 
                             match result with
                             | Ok receipt when dropAnswer ->
@@ -179,8 +204,26 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
             // The device's timer, in this browser's storage (WI-0055).
             | LoadTimer key ->
                 heard.Add(TimerLoaded(key, (match browser.Storage.TryGetValue key with | true, value -> Some value | _ -> None)))
-            | SaveTimer(key, Some value) -> browser.Storage[key] <- value
-            | SaveTimer(key, None) -> browser.Storage.Remove key |> ignore
+            // Written only over what the page expects, and answered either
+            // way, as the page's edge does it.
+            | SaveTimer(_, _, _, Some(other, holding)) when (match browser.Storage.TryGetValue other with | true, text -> Some text | _ -> None) <> holding ->
+                heard.Add(TimerFound(other, (match browser.Storage.TryGetValue other with | true, text -> Some text | _ -> None)))
+            | SaveTimer(key, replacing, value, _) ->
+                let found = match browser.Storage.TryGetValue key with | true, before -> Some before | _ -> None
+
+                match value with
+                | _ when found <> replacing -> heard.Add(TimerFound(key, found))
+                | Some _ when browser.Full key -> heard.Add(TimerSaved(key, value, Error "quota-exceeded"))
+                | Some text ->
+                    browser.Storage[key] <- text
+                    heard.Add(TimerSaved(key, value, Ok()))
+                | None ->
+                    browser.Storage.Remove key |> ignore
+                    heard.Add(TimerSaved(key, value, Ok()))
+            | ForgetTimers(key, left) ->
+                match left with
+                | Some text -> browser.Storage[key] <- text
+                | None -> browser.Storage.Remove key |> ignore
             | OpenStore(config, session, dates) -> store.Open config session dates
             | Store request -> store.Commit request
             | ConfirmAdministrator -> store.Confirm()
@@ -285,6 +328,11 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
         with get () = refusing
         and set value = refusing <- value
 
+    /// GitHub refuses this account's writes, though it can read.
+    member _.Forbidding
+        with get () = forbidding
+        and set value = forbidding <- value
+
     /// The next commit lands, but its answer is lost on the way back.
     member _.DropNextAnswer() = dropAnswer <- true
 
@@ -292,6 +340,9 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
     member _.DisconnectDuringNextCommit() =
         dropAnswer <- true
         disconnect <- true
+
+    /// The next commit never reaches GitHub, and the page cannot tell.
+    member _.LoseNextCommit() = loseCommit <- true
 
     /// The page closes (or crashes, or navigates away): the browser lets go
     /// of its locks. Its unsent changes stay where it kept them.

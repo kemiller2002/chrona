@@ -43,7 +43,9 @@ let project (model: Model) : View =
                 Ledger = Ledger.empty
                 Attestations = []
                 Timer = Timer.Idle
-                Stopped = None }
+                Stopped = None
+                Held = []
+                OtherTimers = [] }
 
     let tone, headline, detail = storeLines model
 
@@ -96,6 +98,8 @@ let project (model: Model) : View =
       flag "needsReferences" needsReferences
       yield! today model
       yield! timer model
+      yield! held model
+      yield! notKept model
       yield! completion model
       yield! manual model
       yield! more model

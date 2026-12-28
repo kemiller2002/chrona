@@ -589,6 +589,25 @@ button.chrona-timer-chip {
   line-height: 1;
 }
 
+/* Stopped timers waiting to be saved or discarded, each with its own time. */
+.chrona-held__line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.chrona-held__duration {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chrona-held__overlap {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid currentColor;
+}
+
 /* ---- forms ------------------------------------------------------------------ */
 
 .chrona-form-grid {
@@ -673,6 +692,11 @@ button.chrona-timer-chip {
   justify-content: flex-end;
   gap: 0.75rem;
   margin-block-start: 1.5rem;
+}
+
+/* The row only names its timer; its buttons stand in the actions. */
+.chrona-form-actions__row {
+  display: contents;
 }
 
 /* Controls take the brand's small radius (G6). */
@@ -997,7 +1021,8 @@ textarea.chrona-export {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .chrona-form-actions > :is(button, a).chrona-action {
+  .chrona-form-actions > :is(button, a).chrona-action,
+  .chrona-form-actions__row > button.chrona-action {
     inline-size: 100%;
   }
 }

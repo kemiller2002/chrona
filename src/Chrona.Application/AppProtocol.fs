@@ -232,9 +232,11 @@ let decode (messageJson: string) =
     | "Event" ->
         let event = required "event" "$" asObject message
 
+        // A form says which button sent it: the button's name stands for the
+        // row the form is in, which it has none of.
         Event(
             required "name" "$.event" asString event,
-            optional "key" "$.event" asString event,
+            optional "key" "$.event" asString event |> Option.orElse (optional "submitter" "$.event" asString event),
             optional "value" "$.event" asString event,
             optional "checked" "$.event" asBool event
         )

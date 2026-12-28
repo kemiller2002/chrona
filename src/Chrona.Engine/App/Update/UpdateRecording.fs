@@ -12,6 +12,7 @@ open Chrona.Engine.App.ModelForms
 open Chrona.Engine.App.Model
 open Chrona.Engine.App.Update
 open Chrona.Engine.App.UpdateCommands
+open Chrona.Engine.App.UpdateHeldTimers
 
 let internal startTimer (ctx: Ctx) (model: Model) =
     let draft = toClassification model.TimerDraft
@@ -73,11 +74,8 @@ let internal stopTimer (ctx: Ctx) (model: Model) =
                 Announcement = "Timer stopped after less than thirty seconds. Nothing was recorded." },
             []
         | Ok(idle, stopped) ->
-            { clear TimerForm model with
+            { hold stopped (clear TimerForm model) with
                 Timer = idle
-                Stopped = Some stopped
-                LongTimerConfirmed = false
-                CompletionDraft = stopped.Timer.Classification |> Option.map ofClassification |> Option.defaultValue emptyClassification
                 TimerDraft = emptyClassification
                 Announcement = $"Timer stopped at {Format.clock (occurrence zone ctx.Now).LocalTime}: {Format.minutes stopped.TotalMinutes} held. Complete the record to save it." },
             []
@@ -97,7 +95,9 @@ let internal saveCompletion (ctx: Ctx) (model: Model) =
         let recorded = model.Ledger.Activities |> Map.toList |> List.map snd
 
         let result =
-            Timer.toActivities ctx.Now (fun i -> ctx.NewId $"ACT{i}") Billable reviewed
+            // Named after the timer: saved again from another tab, its entries
+            // are the same ones, never the same time twice.
+            Timer.toActivities ctx.Now (fun i -> $"ACT{i}-{stopped.Timer.TimerId}") Billable reviewed
             |> Result.map (Timer.afterRounding zone recorded)
             |> Result.bind (recordAll model (commandContext ctx model zone) model.Ledger)
 
@@ -106,12 +106,11 @@ let internal saveCompletion (ctx: Ctx) (model: Model) =
         | Ok ledger ->
             let saved = changed model.Ledger ledger
 
-            { clear CompletionForm model with
+            let released = release stopped.Timer.TimerId model
+
+            { released with
                 Ledger = ledger
-                Stopped = None
-                LongTimerConfirmed = false
-                CompletionDraft = emptyClassification
-                Announcement = $"Saved {Format.minutes stopped.TotalMinutes} of {classification.Description}." }
+                Announcement = $"Saved {Format.minutes stopped.TotalMinutes} of {classification.Description}." + stillHeld released }
             |> commit ctx saved []
 
 // ---- manual entry --------------------------------------------------------------

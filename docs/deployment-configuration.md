@@ -192,6 +192,22 @@ until the person decides it under More. It is kept and discarded with the
 others, but never sent by itself. Where the browser can keep nothing, it lives
 in the page only, and keeping is not offered.
 
+A running timer, and every stopped timer not yet saved or discarded, also
+counts as unsent, and is kept or discarded with the changes. Timers stay in
+the browser they were started in: they are never sent to GitHub or to another
+device. Chrona needs a little room in the browser's local storage for them. If
+there is none, the page says which timers are not kept and asks the person to
+keep it open. If this version of Chrona is rolled back, the older one shows one
+timer: the active one, or else the last one stopped. The others stay in the
+browser and are shown again by a newer version. The older version does not
+remove them when someone signs out, so on a shared computer save or discard
+held timers before rolling back. A timer the older version discards can be
+shown again by the newer one; discard it again there.
+
+If GitHub refuses a change for good (the person may no longer write, or the
+change is not valid there), it is kept in the browser. The person sees it
+under More, and can try it again or set it aside. It is not sent by itself.
+
 The browser also keeps what GitHub last gave each account (its read cache,
 in IndexedDB), so that the records open when GitHub cannot be reached at
 the start, shown "as of" when they were read. Signing out clears the

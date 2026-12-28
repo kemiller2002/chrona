@@ -30,9 +30,9 @@ let unsentCount (model: Model) =
     model.Store.Pending.Length + model.Store.Conflicts.Length
 
 /// Everything of this account's that has not reached GitHub: changes, and
-/// the device's timer.
+/// each of the device's timers.
 let unsentWork (model: Model) =
-    unsentCount model + (if hasKeptTimer model then 1 else 0)
+    unsentCount model + (UpdateHeldTimers.kept model).Length
 
 let internal policy (model: Model) =
     model.Deployment |> Option.map _.SharedDevice |> Option.defaultValue Deployment.Ask
@@ -43,6 +43,7 @@ let internal policy (model: Model) =
 let canKeepUnsent (model: Model) =
     policy model = Deployment.Ask
     && (model.Store.Conflicts.IsEmpty || model.Store.Sync.KeptInBrowser)
+    && (UpdateTimerKeeping.notKept model).IsEmpty
     && unsentWork model > 0
 
 /// Clearing Chrona's data from this browser: where records were read from
@@ -66,7 +67,12 @@ let internal afterSending (model: Model) =
 
     match identity.SignOut with
     | Some SendingUnsent when model.Store.Pending.IsEmpty && model.Store.Conflicts.IsEmpty && hasKeptTimer model ->
-        choose "Your changes are stored. Your timer is still on this device: keep it for this account, or discard it."
+        choose (
+            if (UpdateHeldTimers.kept model).Length = 1 then
+                "Your changes are stored. Your timer is still on this device: keep it for this account, or discard it."
+            else
+                "Your changes are stored. Your timers are still on this device: keep them for this account, or discard them."
+        )
     | Some SendingUnsent when model.Store.Pending.IsEmpty && model.Store.Conflicts.IsEmpty ->
         { model with Identity = { identity with SignOut = None; SignOutNote = None } }, [ LeaveDevice(SentUnsent, 0); SignOut ]
     | Some SendingUnsent when model.Store.Pending.IsEmpty ->
@@ -119,6 +125,8 @@ let internal onIdentityEvent (name: string) (value: string) (model: Model) =
         { model with Store = { model.Store with Opening = true; Confirmation = None } }, [ ConfirmAdministrator ]
     // Working in another of the deployment's organizations: nothing of the
     // current one stays in the page, and the other's records are opened.
+    | "chooseOrganization", SignedInMode when not (UpdateTimerKeeping.notKept model).IsEmpty ->
+        { model with Announcement = "This browser could not keep your timer, so it would be lost with this organization. Save or discard it first." }, []
     | "chooseOrganization", SignedInMode when value <> model.Session.OrganizationId ->
         match model.Deployment |> Option.bind (fun config -> Deployment.organization config value) with
         | Some organization ->

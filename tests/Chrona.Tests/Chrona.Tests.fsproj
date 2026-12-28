@@ -49,6 +49,9 @@
     <Compile Include="StoreOfflineQueueTests.fs" />
     <Compile Include="StoreDerivedTests.fs" />
     <Compile Include="StoreSignOutTests.fs" />
+    <Compile Include="StoreHeldTimerTests.fs" />
+    <Compile Include="StoreTimerLossTests.fs" />
+    <Compile Include="TimerSequenceTests.fs" />
     <Compile Include="StoreTabTests.fs" />
     <Compile Include="StoreReadCacheTests.fs" />
     <Compile Include="StorePeriodTests.fs" />
@@ -67,11 +70,13 @@
     <Compile Include="AppEngineFixture.fs" />
     <Compile Include="AppEngineStartTests.fs" />
     <Compile Include="AppEngineRecordingTests.fs" />
+    <Compile Include="HeldTimerTests.fs" />
     <Compile Include="AppEngineCorrectionTests.fs" />
     <Compile Include="AppEnginePeriodTests.fs" />
     <Compile Include="AppEngineSummaTests.fs" />
     <Compile Include="AppBoundaryFixture.fs" />
     <Compile Include="AppBoundaryKernelTests.fs" />
+    <Compile Include="AppBoundaryTimerTests.fs" />
     <Compile Include="AppBoundaryPageTests.fs" />
     <Compile Include="AppBoundaryPackTests.fs" />
     <Compile Include="DeepLinkTests.fs" />

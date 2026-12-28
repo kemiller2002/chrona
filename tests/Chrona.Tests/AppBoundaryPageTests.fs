@@ -331,7 +331,10 @@ let private richViews () =
           view (send { state with Model = Some { ready with Summa = { ready.Summa with Refused = false; ConfirmingHandoff = false } } } (locationChanged "#/summa"))
           view (send state (locationChanged "#/summa")) ]
 
-    [ activity; review; month; today; project; view restricted; view troubled; view administering; reviewing; publishing ] @ summa @ observing
+    // Asked whether to discard the held timer.
+    let discarding = view (send state (event "discardHeld" None ""))
+
+    [ activity; review; month; today; project; discarding; view restricted; view troubled; view administering; reviewing; publishing ] @ summa @ observing
 
 [<Fact>]
 let ``the application page binds only what its engine projects and sends only what it handles`` () =

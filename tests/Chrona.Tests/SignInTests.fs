@@ -11,6 +11,7 @@ open System.Collections.Generic
 open System.Text.Json.Nodes
 open Xunit
 open Aegis
+open Chrona.Domain
 open Chrona.Engine.View
 open Chrona.Engine.App
 open Chrona.Engine.App.ModelPorts
@@ -165,6 +166,56 @@ let ``signing out leaves nothing of the person in the page`` () =
     Assert.True(flagOf "screenSignIn" model)
     Assert.Equal("signed_out", textOf "signInNoticeCode" model)
     Assert.Contains("no longer holds your GitHub token", textOf "signInNotice" model)
+
+/// Someone signed in, with a running and a held timer and forms half filled.
+let private timing () =
+    let model, _ = opened [] |> step (IdentityChanged(SignedInAs octocat))
+
+    let timer id : Timer.ActiveTimer =
+        { TimerId = id
+          OrganizationId = model.Session.OrganizationId
+          ActorId = model.Session.ActorId
+          DeviceId = "this-browser"
+          ZoneId = "UTC"
+          Segments = [ { Start = model.Now; Finish = Some(model.Now.AddMinutes 20.0) } ]
+          Classification = None }
+
+    { model with
+        Timer = Timer.Paused(timer "TMR-1")
+        Stopped = Some { Timer = timer "TMR-2"; Pieces = []; TotalMinutes = 20; NeedsClassification = true; NeedsReview = None }
+        SettledTimers = [ "TMR-0" ]
+        TimerDraft = { model.TimerDraft with Description = "Theirs" }
+        CompletionDraft = { model.CompletionDraft with BusinessPurpose = "Theirs" }
+        Manual = { model.Manual with Classification = { model.Manual.Classification with Description = "Theirs" } } }
+
+let private carriesNothing (model: Model) =
+    Assert.Equal(Timer.Idle, model.Timer)
+    Assert.True model.Stopped.IsNone
+    Assert.Empty model.SettledTimers
+    Assert.Equal("", model.TimerDraft.Description)
+    Assert.Equal("", model.CompletionDraft.BusinessPurpose)
+    Assert.Equal("", model.Manual.Classification.Description)
+
+[<Fact>]
+let ``another person signing in finds no timer and no words of the one before; the same person finds their own`` () =
+    let model = timing ()
+    let other = { octocat with ActorId = "github:42"; DisplayName = "hubot" }
+    let theirs, _ = (model, []) |> step (IdentityChanged(SignedInAs other))
+    Assert.Equal("github:42", theirs.Session.ActorId)
+    carriesNothing theirs
+
+    let same, _ = (model, []) |> step (IdentityChanged(SignedInAs octocat))
+    Assert.Equal(model.Timer, same.Timer)
+    Assert.Equal(model.Stopped, same.Stopped)
+    Assert.Equal("Theirs", same.CompletionDraft.BusinessPurpose)
+
+[<Fact>]
+let ``a session that opens another organization finds no timer and no words of the one before`` () =
+    let model = timing ()
+    let elsewhere = { model with Session = { model.Session with OrganizationId = "org_elsewhere" } }
+    let opened, _ = (elsewhere, []) |> step (IdentityChanged(SignedInAs octocat))
+    Assert.NotEqual<string>("org_elsewhere", opened.Session.OrganizationId)
+    carriesNothing opened
 
 [<Fact>]
 let ``sign-in outcomes are told by their stable codes`` () =

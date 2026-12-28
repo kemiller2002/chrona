@@ -38,7 +38,9 @@ and feel and its rules, rebuilt on Limen, Forma, Aegis and Folio
 - Derived state (WI-0034): an activity index kept with every change and
   rebuildable from the records; months not read yet are read on demand.
 - The device's timer (WI-0055): kept in this browser per account, recovered
-  at startup, usable offline.
+  at startup, usable offline. Every stopped timer is held until it is saved
+  or discarded, each on its own. The page says so when the browser cannot keep
+  one, and a save GitHub refuses waits for the person's decision.
 - Audit trail as records (WI-0056): who changed what is stored with the
   records, immutable, and read back with them.
 - One tab holds the unsent changes (WI-0067): a Web Lock through Arca's

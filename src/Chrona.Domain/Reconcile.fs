@@ -36,6 +36,9 @@ type Divergence =
     | OverlapsStored of mine: Activity * stored: Activity
     /// The repository moved on every attempt; nothing was found wrong.
     | KeptChanging
+    /// It was not stored, for this reason, and what is stored does not
+    /// contradict it: GitHub refused it, or it could not be sent.
+    | StoreRefused of reason: string
 
 /// The divergence's stable diagnostic (26: unresolved semantic merge
 /// conflict; overlap and a busy repository keep their own codes).
@@ -49,6 +52,7 @@ let diagnostic =
     | CandidateChanged(mine, _) -> SemanticConflict("candidate", mine.CandidateId)
     | OverlapsStored(_, stored) -> OverlapsActivity stored.ActivityId
     | KeptChanging -> StoreKeptChanging
+    | StoreRefused reason -> StorageOperationRefused reason
 
 /// Whether `revision` is the next one after what is stored (or the first,
 /// when nothing is).

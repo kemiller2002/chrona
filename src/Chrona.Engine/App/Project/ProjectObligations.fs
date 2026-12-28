@@ -87,14 +87,22 @@ let internal summaObligations (model: Model) =
 
 /// Unresolved work, as one projection rather than scattered warnings.
 let internal obligations (model: Model) =
-    [ match model.Stopped with
-      | Some stopped ->
+    [ match UpdateHeldTimers.heldTimers model with
+      | [] -> ()
+      | [ held ] ->
           yield
               "stopped-timer",
               "A stopped timer is waiting to be completed",
-              $"{Format.minutes stopped.TotalMinutes} is held until you add what it was for.",
+              $"{Format.minutes held.Stopped.TotalMinutes} is held until you add what it was for.",
               "goTrack"
-      | None -> ()
+      | several ->
+          let each = several |> List.map (fun held -> Format.minutes held.Stopped.TotalMinutes)
+
+          yield
+              "stopped-timer",
+              $"{several.Length} stopped timers are waiting to be completed",
+              $"""{String.Join(", ", each)}: each is held until you add what it was for, or discard it.""",
+              "goTrack"
       for date, changed in staleAttestations model do
           yield
               $"attestation-{Format.isoDate date}",
@@ -159,7 +167,14 @@ let internal obligations (model: Model) =
       yield! summaObligations model
 
       for case in model.Store.Conflicts do
-          yield $"conflict-{case.Id}", conflictTitle case, "It changed elsewhere first. Keep what is stored, or redo yours on it.", "goMore"
+          yield
+              $"conflict-{case.Id}",
+              conflictTitle case,
+              (if UpdateResolving.retriable case.Divergences then
+                   "It is kept. Try it again, or set it aside."
+               else
+                   "It changed elsewhere first. Keep what is stored, or redo yours on it."),
+              "goMore"
 
       if model.Store.Sync.Offline && not model.Store.Pending.IsEmpty then
           yield
@@ -187,6 +202,24 @@ let internal obligations (model: Model) =
                       "goTrack"
               | _ -> ()
       | Timer.Idle -> ()
+
+      // The same for time already stopped: it stays held until the person
+      // decides which of the two is right.
+      for held in UpdateHeldTimers.heldTimers model do
+          for problem in Timer.overlapsRecorded model.Now held.Stopped.Timer (model.Ledger.Activities |> Map.toList |> List.map snd) do
+              match problem with
+              | ConcurrentTimer activityId ->
+                  let label =
+                      model.Ledger.Activities.TryFind activityId
+                      |> Option.map (fun a -> quoted a.Classification.Description)
+                      |> Option.defaultValue activityId
+
+                  yield
+                      $"held-overlap-{UpdateHeldTimers.idOf held}-{activityId}",
+                      $"Your stopped timer overlaps {label}, already recorded",
+                      $"{Format.minutes held.Stopped.TotalMinutes} stays held. Discard it, or correct the recorded time and then save it ({code problem}).",
+                      "goTrack"
+              | _ -> ()
 
       match model.Store.Held with
       | [] -> ()

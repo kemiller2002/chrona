@@ -46,6 +46,12 @@ let twoDevices () =
 let descriptions (device: Device) =
     device.Model.Ledger.Activities |> Map.toList |> List.map (snd >> _.Classification.Description) |> List.sort
 
+/// The records as another device opens them.
+let reopenedElsewhere (github: InMemoryStore) =
+    let device = Device(github, RepositoryVisibility.Private, "production")
+    device.Open()
+    device
+
 let amendFrom (device: Device) (id: string) (text: string) =
     device.Send(LocationMoved $"#/activity/{id}")
     device.Ui("amendDescription", text)

@@ -13,6 +13,7 @@ open Chrona.Engine.App.ModelForms
 open Chrona.Engine.App.Model
 open Chrona.Engine.App.Update
 open Chrona.Engine.App.UpdateCommands
+open Chrona.Engine.App.UpdateHeldTimers
 open Chrona.Engine.App.UpdateRecording
 open Chrona.Engine.App.UpdateCorrections
 open Chrona.Engine.App.UpdateReports
@@ -133,6 +134,28 @@ let internal elsewhereNeeded (model: Model) =
         |> List.map (fun id -> id, everyone, months)
     | _ -> []
 
+/// The months this browser's timers started in: an older Chrona may have
+/// saved one there already, which only its record tells. Not while the
+/// records come from the read cache: GitHub cannot be reached then.
+let private timerMonths (model: Model) =
+    if model.Store.Cached.IsSome then
+        []
+    else
+        kept model
+        |> List.map (fun timer ->
+            let timer = TimerRecord.timerOf timer
+            let start = timer.Segments.Head.Start
+            let date = tryZone timer.ZoneId |> Result.map (fun zone -> (occurrence zone start).LocalDate) |> Result.defaultValue (DateOnly.FromDateTime start.UtcDateTime)
+            date.Year, date.Month)
+
+/// Whether the months being read are the kept timers' alone, not the page's.
+let internal onlyForTimers (model: Model) =
+    let asked = monthsNeeded model
+    model.Store.OthersReading.IsEmpty
+    && model.ElsewhereReading.IsEmpty
+    && not model.Store.Reading.IsEmpty
+    && model.Store.Reading |> List.forall (fun month -> not (List.contains month asked))
+
 /// A month the person goes to that was not read yet is read now: one month
 /// folder, on demand, never the whole history (38). A report across
 /// everyone reads each person's months it covers the same way (WI-0039).
@@ -140,7 +163,7 @@ let internal readNeeded (model: Model) =
     match model.Store.Kind with
     | Durable _ when canWork model ->
         let unread =
-            monthsNeeded model
+            monthsNeeded model @ timerMonths model
             |> List.distinct
             |> List.filter (fun month -> not (List.contains month model.Store.Months) && not (List.contains month model.Store.Reading))
 

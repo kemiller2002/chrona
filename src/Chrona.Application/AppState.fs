@@ -50,8 +50,17 @@ type Purpose =
     | BridgeCall
     /// Reading the device's kept timer (WI-0055), under this key.
     | TimerLoad of key: string
-    /// Keeping or clearing it.
-    | TimerSave
+    /// Reading what is there before keeping or clearing it: written only
+    /// where that is what the page expects.
+    | TimerBefore of key: string * replacing: string option * value: string option
+    /// Reading the other entry first, where the write is safe only for what
+    /// the page believes it holds.
+    | TimerTrusted of other: string * holding: string option * key: string * replacing: string option * value: string option
+    /// Reading it once more in the reply that writes: another tab may have
+    /// written it since.
+    | TimerBetween of key: string * replacing: string option
+    /// Keeping or clearing it; told, unless the person leaves without them.
+    | TimerSave of (string * string option) option
     /// The page's lifecycle subscription (WI-0063).
     | Lifecycle
     /// Asking which Chrona build the deployment serves now.

@@ -172,6 +172,13 @@ and drain (page: Page) () : Async<Update.Msg list> =
                             | Error _ -> return messages @ more state @ [ answer (Failed "The queue of unsent changes could not be updated.") ]
                         }
 
+                    /// GitHub will not have it, and nothing stored contradicts
+                    /// it: never sent by itself again, and kept for the
+                    /// person, whose page no longer shows it as recorded.
+                    let refused (state: Opened) (queue: OfflineQueue) (reason: string) =
+                        finish state (setAside entry.Sequence queue) (fun saved ->
+                            refreshed page saved @ [ answer (Conflict [ Reconcile.StoreRefused reason ]) ])
+
                     let landed (state: Opened) (receipt: CommitReceipt) (queue: OfflineQueue) =
                         async {
                             match recordsOf state.Folder entry with
@@ -210,7 +217,7 @@ and drain (page: Page) () : Async<Update.Msg list> =
                                 (OfflineQueue.abandon entry.Sequence "it no longer validates" state.Queue)
                                 (fun _ -> [ answer (Failed "A queued change no longer validates and was set aside.") ])
                     | EntryState.Refused reason, _ ->
-                        return! finish state (OfflineQueue.abandon entry.Sequence reason state.Queue) (fun _ -> [ answer (Failed $"GitHub refused it: {reason}.") ])
+                        return! refused state state.Queue $"GitHub refused it: {reason}."
                     | (EntryState.InFlight _ | EntryState.OutcomeUnknown _), Ok _ ->
                         // It may have landed: find out before anything else is sent.
                         let queue = OfflineQueue.recover state.Queue
@@ -320,11 +327,7 @@ and drain (page: Page) () : Async<Update.Msg list> =
 
                                     match revised with
                                     | Error diagnostics ->
-                                        return!
-                                            finish
-                                                fresh
-                                                (OfflineQueue.abandon entry.Sequence "it cannot be stored" fresh.Queue)
-                                                (fun _ -> [ answer (Failed $"This change cannot be stored ({describeAll diagnostics}).") ])
+                                        return! refused fresh fresh.Queue $"This change cannot be stored ({describeAll diagnostics})."
                                     | Ok operation ->
                                         match OfflineQueue.revise entry.Sequence operation fresh.Queue with
                                         | Error _ -> return messages @ [ answer (Failed "The queued change could not be revised.") ]
@@ -358,11 +361,7 @@ and drain (page: Page) () : Async<Update.Msg list> =
                                         // Nothing was applied; GitHub could not be reached.
                                         | EntryState.Pending -> return offline state
                                         | EntryState.Refused _ ->
-                                            return!
-                                                finish
-                                                    state
-                                                    (OfflineQueue.abandon entry.Sequence (describeFailure failure) next)
-                                                    (fun _ -> [ answer (Failed(describeFailure failure)) ])
+                                            return! refused state next (describeFailure failure)
                                         | _ -> return! step messages
         }
 

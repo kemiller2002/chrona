@@ -18,6 +18,8 @@
     <Compile Include="App/Model.fs" />
     <Compile Include="App/Update.fs" />
     <Compile Include="App/Update/UpdateCommands.fs" />
+    <Compile Include="App/Update/UpdateHeldTimers.fs" />
+    <Compile Include="App/Update/UpdateTimerKeeping.fs" />
     <Compile Include="App/Update/UpdateRecording.fs" />
     <Compile Include="App/Update/UpdateCorrections.fs" />
     <Compile Include="App/Update/UpdateReports.fs" />

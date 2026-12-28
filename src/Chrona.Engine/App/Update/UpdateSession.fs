@@ -55,14 +55,18 @@ let internal pageReturned (model: Model) =
     // The tab holding this browser's unsent changes may have closed meanwhile:
     // asked first, so what is sent next includes what it kept.
     let claim = if model.Store.Sync.Holder = HeldElsewhere false then [ ClaimQueue ] else []
-    { model with TickGeneration = generation }, ticking @ claim @ unsent @ records @ shell
+    // Another tab may have kept, saved or discarded a timer meanwhile.
+    let timers = if keepsTimers model then loadTimers model else []
+    // What was said before the page was left is not news on coming back.
+    { model with TickGeneration = generation; Announcement = "" }, ticking @ claim @ unsent @ records @ timers @ shell
 
 /// Reloads for the newer Chrona, once the changes not saved because they
 /// changed elsewhere are resolved: a browser that keeps nothing would lose
 /// them. Unsent changes and the timer are kept across a reload already.
 let internal reloadShell (model: Model) =
     match model.Shell.Newer with
-    | Some _ when model.Store.Conflicts.IsEmpty -> model, [ ReloadPage ]
+    // Nor a timer this browser could not keep: it would go with the page.
+    | Some _ when model.Store.Conflicts.IsEmpty && (UpdateTimerKeeping.notKept model).IsEmpty -> model, [ ReloadPage ]
     | _ -> model, []
 
 /// The model a new session starts from: nothing of the previous person's
@@ -78,6 +82,25 @@ let internal fresh (session: Session) (identity: IdentityState) (model: Model) =
         Deployment = model.Deployment
         Identity = identity }
 
+/// The same person's page opened afresh, with the timers it had and what was
+/// being typed about time.
+let private withTimersOf (before: Model) (model: Model) =
+    { model with
+        Timer = before.Timer
+        TickGeneration = before.TickGeneration
+        Stopped = before.Stopped
+        Held = before.Held
+        OtherTimers = before.OtherTimers
+        Discarding = before.Discarding
+        SavingTimers = before.SavingTimers
+        SettledTimers = before.SettledTimers
+        TimerKeeping = before.TimerKeeping
+        UnreadTimers = before.UnreadTimers
+        LongTimerConfirmed = before.LongTimerConfirmed
+        TimerDraft = before.TimerDraft
+        CompletionDraft = before.CompletionDraft
+        Manual = before.Manual }
+
 let internal configurationRead (text: string option) (model: Model) =
     let misconfigured detail =
         { model with Identity = { model.Identity with Mode = Misconfigured detail } }, []
@@ -91,7 +114,7 @@ let internal configurationRead (text: string option) (model: Model) =
         match config.Identity with
         | None ->
             let local = { model with Identity = { model.Identity with Mode = LocalOnly; Callback = [] } }
-            local, [ LoadTimer(timerKey local) ]
+            local, loadTimers local
         | Some identity ->
             { model with Identity = { model.Identity with Mode = SignInRequired true; Callback = [] } },
             [ BeginIdentity(identity, model.Identity.Callback) ]
@@ -109,6 +132,7 @@ let internal openStore (model: Model) =
     match model.Deployment with
     | Some config when config.Location.IsSome ->
         { model with
+            QueueRead = false
             Store =
                 { model.Store with
                     Kind = Durable "GitHub"
@@ -163,8 +187,8 @@ let internal storeOpened (contents: StoreContents) (model: Model) =
         Announcement =
             if model.Store.Opening then
                 match model.TimerNote with
-                | Some note -> $"Your records are open. {note}"
-                | None -> "Your records are open."
+                | Some note -> $"{RecordsOpen} {note}"
+                | None -> RecordsOpen
             else
                 model.Announcement
         TimerNote = None },
@@ -227,9 +251,15 @@ let internal identityChanged (change: IdentityChange) (model: Model) =
                     |> Option.map (fun config -> addressedOrganization model config |> Option.defaultValue (Deployment.organizationId config))
                     |> Option.defaultValue session.OrganizationId }
 
+        let before = model
         let model = fresh session { identity with Mode = SignedInMode; Notice = None } model
+
+        // The same person again (their session was renewed, or another tab
+        // signed in): the records are opened afresh, and the timers of this
+        // page stay, those the browser would not keep among them.
+        let model = if keepsTimers before && UpdateTimerKeeping.timerKey before = UpdateTimerKeeping.timerKey model then withTimersOf before model else model
         let opened, effects = openStore { model with Announcement = $"Signed in as {session.DisplayName}." }
-        opened, effects @ [ LoadTimer(timerKey opened) ]
+        opened, effects @ loadTimers opened
     | SigningIn -> { model with Identity = { identity with Mode = SignInRequired true } }, []
     | SignedOutWith notice ->
         let signedOut = { identity with Mode = SignInRequired false; Notice = notice }

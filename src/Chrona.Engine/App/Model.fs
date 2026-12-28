@@ -112,8 +112,28 @@ type Model =
       /// Bumped whenever a timer starts or resumes, so a wake-up requested for
       /// an earlier run is recognised and ignored.
       TickGeneration: int
-      /// A stopped timer whose time is held until it is completed.
+      /// The stopped timer in the completion form; its time is held until
+      /// the person saves or discards it.
       Stopped: Timer.Stopped option
+      /// The other stopped timers, each held the same way.
+      Held: HeldTimer list
+      /// Timers still active in another tab of this browser.
+      OtherTimers: TimerRecord.Kept list
+      /// The held timer the person asked to discard and has not confirmed.
+      Discarding: string option
+      /// Timers saved whose change is not stored yet: kept until GitHub has
+      /// it, the person decides a refused one, or the tab that took the
+      /// change over settles it.
+      SavingTimers: TimerRecord.Kept list
+      /// Timers decided on this device, so no other tab brings one back.
+      SettledTimers: string list
+      /// What the browser holds of the timers, as this page knows it.
+      TimerKeeping: TimerKeeping
+      /// Where the unsent changes stand has been told since the records were
+      /// last asked for: only then is it known what this tab sends.
+      QueueRead: bool
+      /// Kept timers this Chrona cannot read, as they were found.
+      UnreadTimers: string list
       /// The person confirmed a long-running timer's time was all worked (10.4).
       LongTimerConfirmed: bool
       TimerDraft: ClassificationDraft
@@ -236,6 +256,14 @@ let initial (session: Session) (store: StoreKind) (now: DateTimeOffset) =
       Timer = Timer.Idle
       TickGeneration = 0
       Stopped = None
+      Held = []
+      OtherTimers = []
+      Discarding = None
+      SavingTimers = []
+      SettledTimers = []
+      TimerKeeping = nothingKept
+      QueueRead = false
+      UnreadTimers = []
       LongTimerConfirmed = false
       TimerDraft = emptyClassification
       CompletionDraft = emptyClassification

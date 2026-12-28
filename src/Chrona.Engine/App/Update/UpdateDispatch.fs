@@ -13,6 +13,8 @@ open Chrona.Engine.App.ModelForms
 open Chrona.Engine.App.Model
 open Chrona.Engine.App.Update
 open Chrona.Engine.App.UpdateCommands
+open Chrona.Engine.App.UpdateHeldTimers
+open Chrona.Engine.App.UpdateTimerKeeping
 open Chrona.Engine.App.UpdateRecording
 open Chrona.Engine.App.UpdateCorrections
 open Chrona.Engine.App.UpdateReports
@@ -26,6 +28,28 @@ open Chrona.Engine.App.UpdateDeviceTimer
 open Chrona.Engine.App.UpdateSession
 open Chrona.Engine.App.UpdateSignOut
 open Chrona.Engine.App.UpdateRouting
+
+/// What a change was, in a sentence.
+let private named (request: StoreRequest) =
+    match request.Activities with
+    | [] -> "your change"
+    | [ activity ] when activity.Revision > 1 -> $"your change to {activity.Classification.Description}"
+    | first :: _ as activities -> $"{Format.minutes (activities |> List.sumBy _.Minutes)} of {first.Classification.Description}"
+
+/// Said once when a change comes back not saved: the page said it was saved
+/// when the person saved it.
+let private notSaved (request: StoreRequest) (conflicts: ConflictCase list) =
+    let name = named request
+    let what = $"{Char.ToUpperInvariant name[0]}{name.Substring 1} was not saved."
+
+    match conflicts |> List.tryFind (fun case -> case.Id = request.CommitId) |> Option.map _.Divergences with
+    | Some divergences when UpdateResolving.retriable divergences -> $"{what} It is kept under More: try it again, or set it aside."
+    | _ -> $"{what} It is kept under More for you to decide."
+
+/// With the months the timers just found are judged by.
+let private withMonths (model: Model, effects: Effect list) =
+    let read, more = readNeeded model
+    read, effects @ more
 
 let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
     // An announcement is spoken once: a person's next action replaces it;
@@ -58,8 +82,9 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
     | IdentityChanged change -> identityChanged change model
     | StoreOpened contents ->
         let opened, effects = storeOpened contents model
+        let opened, ticking = tended opened
         let read, more = readNeeded opened
-        read, effects @ more
+        read, effects @ ticking @ more
     | StoreUnavailable reason ->
         { model with Store = { model.Store with Opening = false; Failure = Some reason } }, []
     | StoreNeedsConfirmation(reason, canConfirm) ->
@@ -105,9 +130,30 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
                         @ [ { Id = commitId
                               Request = request
                               Divergences = divergences } ] }
-            | problem, _ -> { model.Store with Pending = pending; Problem = Some problem }
+            // Refused for good, with nothing to compare it with: kept too.
+            | Failed reason, Some request ->
+                { model.Store with
+                    Pending = pending
+                    Problem = None
+                    Conflicts =
+                        decided
+                        @ [ { Id = commitId
+                              Request = request
+                              Divergences = [ Reconcile.StoreRefused reason ] } ] }
+            // Not stored and not refused: on its way still, to be checked
+            // before anything is sent again.
+            | OutcomeUnknown _, _ -> { model.Store with Problem = Some outcome }
+            | problem, None -> { model.Store with Problem = Some problem }
 
-        { model with Store = store }, []
+        let announcement =
+            match outcome, sent with
+            // Said once, not at every check.
+            | OutcomeUnknown _, Some request when not (match model.Store.Problem with Some(OutcomeUnknown _) -> true | _ -> false) ->
+                $"GitHub did not say whether {named request} was saved. It is kept, and checked before anything is sent again."
+            | (Conflict _ | Failed _), Some request when model.QueueRead || model.Store.Kind = InMemory -> notSaved request store.Conflicts
+            | _ -> model.Announcement
+
+        { model with Store = store; Announcement = announcement }, []
     | StoreResumed requests ->
         let known = model.Store.Pending |> List.map _.CommitId |> Set.ofList
         let resumed = requests |> List.filter (fun request -> not (known.Contains request.CommitId))
@@ -118,7 +164,7 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
             | HeldElsewhere _, HeldHere -> "This tab now holds your unsent changes and sends them."
             | _ -> model.Announcement
 
-        { model with Store = { model.Store with Sync = sync }; Announcement = announcement }, []
+        tended { model with Store = { model.Store with Sync = sync }; Announcement = announcement; QueueRead = true }
     | DeviceCleared(Ok()) ->
         { model with
             Identity = { model.Identity with DeviceClear = None; DeviceNote = None }
@@ -149,16 +195,17 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
         { model with Store = { model.Store with Pending = pending; Conflicts = conflicts }; Announcement = announcement }, []
     | IndexRebuilt summary -> { model with Store = { model.Store with Index = summary }; Announcement = summary }, []
     | UnsentDiscarded count ->
-        // The device's timer goes with them (WI-0055).
-        let timer = if hasKeptTimer model then [ SaveTimer(timerKey model, None) ] else []
-
+        // The device's timers go with them (WI-0055).
         { model with
             Store = { model.Store with Pending = []; Conflicts = [] }
             Timer = Timer.Idle
             Stopped = None
+            Held = []
+            OtherTimers = []
+            SavingTimers = []
             Identity = { model.Identity with SignOut = None; SignOutNote = None }
             Announcement = (if count = 1 then "1 unsent change was discarded." else $"{count} unsent changes were discarded.") },
-        timer @ [ LeaveDevice(DiscardedUnsent, count); SignOut ]
+        [ LeaveDevice(DiscardedUnsent, count); SignOut ]
     | UnsentWaiting(count, notice) ->
         // Reading them may have moved them from localStorage (WI-0059).
         let sync = { model.Store.Sync with Notice = notice |> Option.orElse model.Store.Sync.Notice }
@@ -181,13 +228,17 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
             Announcement = if first then "A newer Chrona is ready. Reload to use it." else model.Announcement },
         []
     | ShellChecked _ -> model, []
-    | TimerLoaded(key, value) -> timerLoaded key value model
+    | TimerLoaded(key, value) -> timerLoaded key value model |> withMonths
+    | TimerFound(key, value) -> timerFound key value model |> withMonths
+    | TimerReplaced(key, value) -> timerReplaced key value model |> withMonths
+    | TimerSaved(key, value, result) -> timerSaved key value result model, []
     | IndexChanged(history, summary) -> { model with Store = { model.Store with History = history; Index = summary } }, []
     | StoreReadFailed reason ->
         { model with
             Store = { model.Store with Reading = []; OthersReading = [] }
             ElsewhereReading = []
-            Announcement = $"That month could not be read. {reason}" },
+            // Read only to judge a kept timer: the person asked for nothing.
+            Announcement = if onlyForTimers model then model.Announcement else $"That month could not be read. {reason}" },
         []
     | Copied(ExportCopy, true) -> { model with CopyStatus = "Copied to the clipboard."; Announcement = "Copied to the clipboard." }, []
     | Copied(ExportCopy, false) ->
@@ -267,9 +318,23 @@ let internal focusAfter (msg: Msg) (model: Model) (next: Model) =
         | Timer.Running _, Timer.Paused _ -> Some(if gate then "offline-resume" else "resume-timer")
         | Timer.Paused _, Timer.Running _ -> Some(if gate then "offline-pause" else "pause-timer")
         | (Timer.Running _ | Timer.Paused _), Timer.Idle when gate -> Some "offline-timer-title"
-        | (Timer.Running _ | Timer.Paused _), Timer.Idle when next.Stopped.IsSome -> Some "completion-title"
+        // Another tab's timer may take the stopped one's place at once.
+        | (Timer.Running _ | Timer.Paused _), _ when (heldTimers next).Length > (heldTimers model).Length -> Some "completion-title"
         | (Timer.Running _ | Timer.Paused _), Timer.Idle -> Some "start-timer"
         | _ -> None
+    // A held timer chosen, or stopped from here: its form.
+    | Ui(("completeHeld" | "stopOtherTimer"), _, _, _) when next.Stopped.IsSome && next.Stopped <> model.Stopped -> Some "completion-title"
+    // Discarding asks first: the question's answer takes the button's place.
+    | Ui("discardHeld", _, _, _) when next.Discarding.IsSome -> Some "confirm-discard"
+    | Ui("discardHeldCancel", _, _, _) -> model.Discarding |> Option.map (fun id -> $"discard-{id}")
+    // Saved or discarded, its controls are gone: what is still held, or else
+    // the timer.
+    | Ui(("saveCompletion" | "discardHeldConfirmed"), _, _, _) when (heldTimers next).Length < (heldTimers model).Length ->
+        match next.Stopped, next.Timer with
+        | Some _, _ -> Some "completion-title"
+        | None, Timer.Running _ -> Some "pause-timer"
+        | None, Timer.Paused _ -> Some "resume-timer"
+        | None, Timer.Idle -> Some "start-timer"
     | _ -> None
 
 let update (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
@@ -277,16 +342,8 @@ let update (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
     let next, routed = settle false next
     let effects = effects @ routed
 
-    // The device keeps the person's timer whenever it changes, under their
-    // own key; a different person or organization is never written for.
-    let effects =
-        let before, after = TimerRecord.ofState model.Timer model.Stopped, TimerRecord.ofState next.Timer next.Stopped
-
-        if keepsTimers model && keepsTimers next && timerKey model = timerKey next && before <> after
-           && not (effects |> List.exists (function SaveTimer _ -> true | _ -> false)) then
-            effects @ [ SaveTimer(timerKey next, after |> Option.map TimerRecord.encode) ]
-        else
-            effects
+    let next, ticking = ordered msg model next
+    let next, effects = keeping msg model next (effects @ ticking)
 
     let effects = effects @ (focusAfter msg model next |> Option.map FocusControl |> Option.toList)
 

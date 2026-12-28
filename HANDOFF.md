@@ -252,6 +252,42 @@ for the diagnosis, the evidence, and one unexercised watch item.
   publications whose month was not read, an endpoint and the real check are
   WI-0091. Every Summa obligation opens the Summa screen (WI-0089's
   obligation buttons had no handler for their ids until WI-0090).
+- Several stopped timers: every stopped timer is held until the person saves
+  or discards it, each on its own; none of it counts as recorded time. A
+  timer is not sent to other devices: each browser keeps its own. Two devices
+  can both time; the second save that overlaps is refused, and that timer
+  stays held until the person decides.
+  - Where they are kept: `chrona.timer.<organization>.<person>` keeps one
+    timer in the format it always had: the active one, or else the last one
+    stopped. `chrona.timers.<organization>.<person>` (format 2,
+    `TimerRecord.Shelf`) keeps all of them, that one too, with the timers
+    whose save is on its way and the ids already saved or discarded. The ids
+    are never dropped (about 40 bytes each), so no tab brings one back.
+  - Older versions read and change only the first entry. After a rollback the
+    other timers are not shown, but they stay in the browser and return with
+    the newer version. A timer an older version saved is recognised from its
+    record; the month it started in is read for that. Offline, it stays until
+    the month can be read. One an older version discarded can come back:
+    discard it again.
+  - Writing (`UpdateTimerKeeping`): one entry at a time, the next only after
+    the browser has answered. Each write first reads the entry. If another
+    tab changed it, nothing is written (`TimerFound`) and the timers are
+    joined. The only stored copy of a timer is never written over before
+    another copy is stored; where that copy is in the other entry, the other
+    entry is read again first.
+  - A browser that refuses (storage full or blocked): the page names the
+    timers it could not keep, asks the person to keep the page open, and
+    tries again at the next action. It does not say they are safe.
+  - A save GitHub refuses for good (no access, not found, not valid) is kept
+    as a change to decide under More: "Try again" or "Set it aside". This
+    holds for every change, not only timers. A save with no answer stays
+    unsent and is checked before it is sent again.
+  - A timer is let go only when GitHub has its time, or the person discards
+    it or sets it aside. A saved timer names its activities, so saving it in
+    two tabs cannot record it twice. A renewed sign-in of the same person
+    leaves the page as it is.
+  - `TimerSequenceTests` runs random sequences on two devices and on two
+    tabs, some with storage, GitHub and tabs failing.
 - The device's timer (WI-0055): the active or stopped timer is kept in this
   browser per account (`TimerRecord`), recovered explicitly at startup, and
   keeps working when the records cannot be opened; a timer overlapping time

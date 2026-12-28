@@ -56,7 +56,8 @@ let undecidedAgain (page: Page) (state: Opened) =
             | Ok changed when isEmpty changed ->
                 page.Settled.Add request.CommitId |> ignore
                 Committed
-            | Ok _ -> Conflict [ Reconcile.KeptChanging ]
+            // Why it was refused then was said then.
+            | Ok _ -> Conflict [ Reconcile.StoreRefused "It could not be saved before. You can try again." ]
 
         let answers = kept |> List.map (fun request -> Update.StoreAnswered(request.CommitId, outcome request))
         return state, (if kept.IsEmpty then [] else Update.StoreResumed kept :: answers)

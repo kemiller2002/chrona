@@ -89,18 +89,34 @@ let private sendAgain (ctx: Ctx) (request: StoreRequest) (model: Model) =
             | Ok() -> None
             | Error refusal -> Some refusal)
 
-    match refusals with
+    // It may have waited long: time of a period submitted since is held.
+    let held =
+        if request.Reviews.IsEmpty then
+            PeriodReview.restrictions model.PeriodConfig model.Reviews (PeriodReview.touchedBy model.Ledger.Activities request.Activities)
+        else
+            []
+
+    match refusals @ held with
     | [] ->
         let request = { request with CommitId = ctx.NewId "COMMIT" }
         let next = applyRequest request model
         Ok({ next with Store = { next.Store with Pending = next.Store.Pending @ [ request ] } }, [ Store request ])
     | refusals -> Error refusals
 
+/// Whether nothing was found wrong with a refused change itself, so it can be
+/// sent again as it is.
+let retriable (divergences: Reconcile.Divergence list) =
+    match divergences with
+    | [ Reconcile.KeptChanging ]
+    | [ Reconcile.StoreRefused _ ] -> true
+    | _ -> false
+
 /// Sends a change again that was refused only because the repository kept
-/// moving: the store decides it again on what is stored then.
+/// moving, or for a reason that may be gone by now (no access, for example):
+/// the store decides it again on what is stored then.
 let internal retryChange (ctx: Ctx) (caseId: string) (model: Model) =
     match findCase caseId model with
-    | Some case when case.Divergences = [ Reconcile.KeptChanging ] ->
+    | Some case when retriable case.Divergences ->
         match sendAgain ctx case.Request (clear ConflictForm (withoutCase caseId model)) with
         | Ok(next, effects) -> { next with Announcement = "Trying your change again." }, effects @ [ SettleChange caseId ]
         | Error refusals -> withProblems ConflictForm refusals model, []

@@ -130,11 +130,19 @@ let commitJob (page: Page) (request: StoreRequest) () =
                         | Error _ ->
                             return
                                 Error
-                                    "This month's records have not been read yet, and GitHub cannot be reached to read them. Nothing was saved; try again when you are online."
+                                    "This month's records have not been read yet, and GitHub cannot be reached to read them. Try again when you are online."
                     }
 
+            /// It cannot be stored as things are: kept for the person, whose
+            /// page no longer shows it as recorded.
+            let refused (state: Opened) (reason: string) =
+                async {
+                    let! state = keepUndecided page state request
+                    return refreshed page state @ answer (Conflict [ Reconcile.StoreRefused reason ]) @ [ sync page state page.Retrying ]
+                }
+
             match current with
-            | Error reason -> return answer (Failed reason)
+            | Error reason -> return! refused state reason
             | Ok state ->
                 // Decided on what is stored with this page's unsent changes
                 // over it, and with the outside edits the person accepted
@@ -152,14 +160,14 @@ let commitJob (page: Page) (request: StoreRequest) () =
                 | Ok changed ->
                     match StoredChanges.changes real changed, operationContext state.Session request.CommitId (page.Now ()) with
                     | Error diagnostics, _
-                    | _, Error diagnostics -> return answer (Failed $"This change cannot be stored ({describeAll diagnostics}).")
+                    | _, Error diagnostics -> return! refused state $"This change cannot be stored ({describeAll diagnostics})."
                     | Ok [], _ -> return answer Committed
                     | Ok changes, Ok context ->
                         // The activity index is kept current in the same commit.
                         let changes = changes @ indexChange state.Index changes
 
                         match Storage.operation state.Folder context "save changes" changes with
-                        | Error diagnostics -> return answer (Failed $"This change cannot be stored ({describeAll diagnostics}).")
+                        | Error diagnostics -> return! refused state $"This change cannot be stored ({describeAll diagnostics})."
                         | Ok operation ->
                             // Conditioned on the repository state the records
                             // were read at, and queued before it is sent.
@@ -177,7 +185,7 @@ let commitJob (page: Page) (request: StoreRequest) () =
                                 | None -> OfflineQueue.enqueue (page.Now ()) queued state.Queue
 
                             match enqueued with
-                            | Error _ -> return answer (Failed "This change could not be queued.")
+                            | Error _ -> return! refused state "This change could not be queued."
                             | Ok(queued, _) ->
                                 let! state = persist page { state with Stored = real } queued
                                 page.Opened <- Some state

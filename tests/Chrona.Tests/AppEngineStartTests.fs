@@ -149,7 +149,13 @@ let ``a page coming back restarts the timer's wake-ups from its timestamps and s
     let running, _ = play (chooseForTimer @ [ start, ui "startTimer" "" ]) ready
     let back, effects = update (ctxAt (at 30.0)) PageReturned running
     // A new run of wake-ups; the one from before the page went away is ignored.
-    Assert.Equal<Effect list>([ Wake(running.TickGeneration + 1, TickMs) ], effects)
+    // What the browser's other tabs did with its timers meanwhile is read.
+    Assert.Equal<Effect list>(
+        [ Wake(running.TickGeneration + 1, TickMs)
+          LoadTimer(Chrona.Domain.TimerRecord.shelfKey "org-1" "person-1")
+          LoadTimer(Chrona.Domain.TimerRecord.key "org-1" "person-1") ],
+        effects
+    )
     Assert.Equal<Effect list>([], snd (update (ctxAt (at 31.0)) (Ticked running.TickGeneration) back))
     Assert.Equal("00:30:00", textOf "timerElapsed" back)
 

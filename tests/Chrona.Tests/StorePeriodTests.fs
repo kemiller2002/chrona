@@ -56,6 +56,86 @@ let ``the organization's period settings are stored and every device reads them`
     | other -> failwith $"%A{other}"
 
 [<Fact>]
+let ``time still held when a period is submitted is not in it, and stays held`` () =
+    let github = InMemoryStore()
+    let device = Device(github, RepositoryVisibility.Private, "production")
+    device.Open()
+    periodSettings device false
+    record device "08:00" "08:30" "Setup"
+
+    for from, until, description in [ 0.0, 60.0, "Analysis"; 70.0, 80.0, "Call" ] do
+        device.Now <- start.AddMinutes from
+        device.Ui("timerActivityType", activityType device.Model)
+        device.Ui("timerProject", project device.Model)
+        device.Ui("timerDescription", description)
+        device.Ui("startTimer", "")
+        device.Now <- start.AddMinutes until
+        device.Ui("stopTimer", "")
+
+    device.Ui("submitPeriod", "")
+    let submitted = device.Model.Ledger.Activities |> Map.toList |> List.map snd
+    Assert.Equal(30, (Assert.Single submitted).Minutes)
+
+    // Saving into the submitted period is refused; both timers stay held.
+    device.Ui("completePurpose", "Delivery")
+    device.Ui("saveCompletion", "")
+    Assert.Equal<string list>([ "CHRONA.REVIEW.SUBMITTED_PERIOD" ], device.Model.Problems[CompletionForm] |> List.map code)
+    Assert.Single device.Model.Ledger.Activities |> ignore
+    Assert.Equal(10, device.Model.Stopped.Value.TotalMinutes)
+    Assert.Equal<int list>([ 60 ], device.Model.Held |> List.map _.Stopped.TotalMinutes)
+
+    // Reopened, each is saved; one that was refused then can be tried again
+    // only while the period is open.
+    device.Ui("reopenReason", "Two more entries")
+    device.Ui("reopenPeriod", "")
+    device.Ui("saveCompletion", "")
+    Assert.Equal(40, device.Model.Ledger.Activities |> Map.toList |> List.sumBy (fun (_, a) -> a.Minutes))
+    device.Forbidding <- Some(Arca.StorageFailure.Refused Arca.WriteRefusal.ReadOnlyAccess)
+    device.Ui("completePurpose", "Delivery")
+    device.Ui("saveCompletion", "")
+    device.Forbidding <- None
+    let case = device.Model.Store.Conflicts.Head.Id
+    device.Now <- start.AddMinutes 90.0
+    device.Ui("submitPeriod", "")
+    device.Ui("retryChange", case, "")
+    Assert.Equal<string list>([ "CHRONA.REVIEW.SUBMITTED_PERIOD" ], device.Model.Problems[ConflictForm] |> List.map code)
+    device.Now <- start.AddMinutes 91.0
+    device.Ui("reopenReason", "The last one")
+    device.Ui("reopenPeriod", "")
+    device.Ui("retryChange", case, "")
+    Assert.Empty device.Model.Store.Conflicts
+    Assert.Equal(100, device.Model.Ledger.Activities |> Map.toList |> List.sumBy (fun (_, a) -> a.Minutes))
+
+[<Fact>]
+let ``a timer runs on through a period's submission, is stopped and held, and saved once it is reopened`` () =
+    let github, browser = InMemoryStore(), Browser()
+    let device = Device(github, RepositoryVisibility.Private, "production", browser)
+    device.Open()
+    periodSettings device false
+    record device "08:00" "08:30" "Setup"
+    device.Ui("timerActivityType", activityType device.Model)
+    device.Ui("timerProject", project device.Model)
+    device.Ui("timerDescription", "Call")
+    device.Ui("startTimer", "")
+    device.Ui("submitPeriod", "")
+    device.Now <- start.AddMinutes 20.0
+    device.Ui("stopTimer", "")
+    device.Close()
+
+    let again = Device(github, RepositoryVisibility.Private, "production", browser)
+    again.Now <- start.AddMinutes 21.0
+    again.Open()
+    Assert.Equal(20, again.Model.Stopped.Value.TotalMinutes)
+    again.Ui("completePurpose", "Delivery")
+    again.Ui("saveCompletion", "")
+    Assert.Equal<string list>([ "CHRONA.REVIEW.SUBMITTED_PERIOD" ], again.Model.Problems[CompletionForm] |> List.map code)
+    again.Ui("reopenReason", "The call")
+    again.Ui("reopenPeriod", "")
+    again.Ui("saveCompletion", "")
+    Assert.True(again.Model.Stopped.IsNone)
+    Assert.Equal(50, again.Model.Ledger.Activities |> Map.toList |> List.sumBy (fun (_, a) -> a.Minutes))
+
+[<Fact>]
 let ``a submitted period holds its time until it is reopened, and that is stored`` () =
     let github = InMemoryStore()
     let device = Device(github, RepositoryVisibility.Private, "production")

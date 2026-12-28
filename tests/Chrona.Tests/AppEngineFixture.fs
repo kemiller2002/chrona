@@ -32,13 +32,41 @@ let ctxAt (now: DateTimeOffset) =
       NewId = fun prefix -> $"{prefix}-{System.Threading.Interlocked.Increment sequence}" }
 
 /// Applies messages in order, each at its own instant; keeps every effect.
+/// The browser keeps the timers it is given.
 let play (steps: (DateTimeOffset * Msg) list) (model: Model) =
-    steps
-    |> List.fold
-        (fun (model, effects) (at, msg) ->
-            let next, produced = update (ctxAt at) msg model
-            next, effects @ produced)
-        (model, [])
+    let rec apply (model: Model, effects) (at, msg) =
+        let next, produced = update (ctxAt at) msg model
+
+        produced
+        |> List.fold
+            (fun (model, effects) effect ->
+                match effect with
+                | SaveTimer(key, _, value, _) -> apply (model, effects) (at, TimerSaved(key, value, Ok()))
+                | _ -> model, effects)
+            (next, effects @ produced)
+
+    steps |> List.fold apply (model, [])
+
+/// Applies messages in order in a browser that keeps the timers: each write
+/// is answered as the page's edge answers it. Returns what the browser holds
+/// too; `wrote` sees it after every write.
+let playIn (wrote: Model -> Map<string, string> -> unit) (steps: (DateTimeOffset * Msg) list) (model: Model, held: Map<string, string>) =
+    let rec apply (model: Model, effects, held: Map<string, string>) (at, msg) =
+        let next, produced = update (ctxAt at) msg model
+
+        produced
+        |> List.fold
+            (fun (model, effects, held: Map<string, string>) effect ->
+                match effect with
+                | SaveTimer(key, replacing, value, _) when held.TryFind key = replacing ->
+                    let held = match value with Some text -> held.Add(key, text) | None -> held.Remove key
+                    wrote model held
+                    apply (model, effects, held) (at, TimerSaved(key, value, Ok()))
+                | SaveTimer(key, _, _, _) -> apply (model, effects, held) (at, TimerFound(key, held.TryFind key))
+                | _ -> model, effects, held)
+            (next, effects @ produced, held)
+
+    steps |> List.fold apply (model, [], held)
 
 let ui name value = Ui(name, None, value, None)
 

@@ -129,11 +129,19 @@ let ``from the read cache, a month it does not hold is refused, not queued unche
     device.Ui("manualReason", "From notes")
     device.Ui("saveManual", "")
 
-    match device.Model.Store.Problem with
-    | Some(Failed reason) -> Assert.Contains("have not been read yet", reason)
+    // Kept for the person, who may try it again; never sent by itself.
+    match device.Model.Store.Conflicts with
+    | [ { Divergences = [ Reconcile.StoreRefused reason ] } ] -> Assert.Contains("have not been read yet", reason)
     | other -> failwith $"%A{other}"
 
+    Assert.DoesNotContain("August", descriptions device)
     Assert.Empty(queued browser)
+    device.Offline <- false
+    device.Wake()
+    Assert.DoesNotContain("August", descriptions (reopenedElsewhere github))
+    device.Ui("retryChange", device.Model.Store.Conflicts.Head.Id, "")
+    Assert.Contains("August", descriptions device)
+    Assert.Empty device.Model.Store.Conflicts
 
 [<Fact>]
 let ``records held for review stay held when they open from the read cache`` () =

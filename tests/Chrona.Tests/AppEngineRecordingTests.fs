@@ -53,7 +53,7 @@ let ``a running timer wakes the engine once a second and the display is computed
     match effects with
     // The engine wakes itself, the device keeps the timer (WI-0055), and
     // focus moves to Pause, which took Start's place (WI-0064).
-    | [ Wake(1, TickMs); SaveTimer(key, Some kept); FocusControl "pause-timer" ] ->
+    | [ Wake(1, TickMs); SaveTimer(key, None, Some kept, None); FocusControl "pause-timer"; SaveTimer _ ] ->
         Assert.Equal(Chrona.Domain.TimerRecord.key "org-1" "person-1", key)
         Assert.True(Chrona.Domain.TimerRecord.decode kept |> Result.isOk)
     | other -> failwith $"%A{other}"
@@ -104,7 +104,7 @@ let ``pausing stops the wake-ups; a wake-up from an earlier run is ignored`` () 
     let paused, _ = play (chooseForTimer @ [ start, ui "startTimer" ""; at 10.0, ui "pauseTimer" "" ]) ready
     Assert.Equal<Effect list>([], snd (update (ctxAt (at 11.0)) (Ticked 1) paused))
     Assert.Equal("00:10:00", textOf "timerElapsed" (fst (update (ctxAt (at 30.0)) (Ticked 1) paused)))
-    let resumed, effects = update (ctxAt (at 20.0)) (ui "resumeTimer" "") paused
+    let resumed, effects = play [ at 20.0, ui "resumeTimer" "" ] paused
     Assert.Equal<Effect list>([ Wake(2, TickMs); FocusControl "pause-timer" ], effects |> List.filter (function SaveTimer _ -> false | _ -> true))
     Assert.Equal<Effect list>([], snd (update (ctxAt (at 21.0)) (Ticked 1) resumed))
     Assert.Equal("Paused", textOf "timerStateText" paused)
@@ -163,7 +163,10 @@ let ``a stopped timer is held until completed, then recorded through the domain 
 
     match effects with
     // Completed: the activity is committed, and the device no longer keeps the timer.
-    | [ Store request; SaveTimer(_, None) ] ->
+    // The browser remembers it was decided, then lets go of it, and focus
+    // moves to Start, for the completion form is gone.
+    | [ Store request; SaveTimer(_, _, Some decided, _); FocusControl "start-timer"; SaveTimer(_, _, None, _) ] ->
+        Assert.Equal<string list>([ stopped.Stopped.Value.Timer.TimerId ], (Chrona.Domain.TimerRecord.decodeShelf decided |> Result.defaultWith failwith).Settled)
         Assert.Equal<Activity.Activity list>([ activity ], request.Activities)
         Assert.Equal<string list>([ request.CommitId ], saved.Store.Pending |> List.map _.CommitId)
         Assert.Equal("Saving…", textOf "storeHeadline" saved)
@@ -204,7 +207,7 @@ let ``a timer keeps the day and clock time of the zone it was started in, reload
     let stopped, effects = play [ later, EnvironmentDescribed "Europe/London"; later, ui "stopTimer" "" ] (startedInTheEvening ())
     Assert.StartsWith("Timer stopped at 10:30 PM", stopped.Announcement)
     Assert.Equal(("10:00 PM", "10:30 PM"), (textOf "stoppedStarted" stopped, textOf "stoppedStopped" stopped))
-    let key, kept = effects |> List.pick (function SaveTimer(key, Some kept) -> Some(key, kept) | _ -> None)
+    let key, kept = effects |> List.pick (function SaveTimer(key, _, Some kept, _) -> Some(key, kept) | _ -> None)
     let reloaded, _ = play [ later, EnvironmentDescribed "Europe/London"; later, TimerLoaded(key, Some kept) ] ready
 
     for held in [ stopped; reloaded ] do

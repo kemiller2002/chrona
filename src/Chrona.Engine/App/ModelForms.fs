@@ -33,6 +33,41 @@ let emptyClassification =
       BusinessPurpose = ""
       Tags = [] }
 
+/// A stopped timer whose time waits for the person, and its completion form
+/// as typed.
+type HeldTimer =
+    { Stopped: Timer.Stopped
+      Draft: ClassificationDraft
+      /// The person confirmed a long-running timer's time was all worked (10.4).
+      Confirmed: bool }
+
+/// What this browser holds of the person's timers, as this page knows it: one
+/// write is asked for at a time, and none counts until the browser says so.
+type TimerKeeping =
+    { /// What each entry holds, as last read or written.
+      Slot: string option
+      Shelf: string option
+      /// This page has read what the browser kept, once.
+      Read: bool
+      /// The second entry was read just now; it waits for the first.
+      Reading: bool
+      /// The entry being written, and since when: not answered yet.
+      Asked: (string * DateTimeOffset) option
+      /// What the browser refused since it was last tried: the entry, and
+      /// whether removing it was refused rather than writing it.
+      Refused: (string * bool) list
+      /// Why the browser refused, until every timer is kept.
+      Reason: string option }
+
+let nothingKept =
+    { Slot = None
+      Shelf = None
+      Read = false
+      Reading = false
+      Asked = None
+      Refused = []
+      Reason = None }
+
 /// The Summa screen (WI-0090): the hand-off's confirmation, Summa's feedback
 /// as pasted, and what the last request about the publications came to.
 type SummaDraft =

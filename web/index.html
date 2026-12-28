@@ -95,6 +95,15 @@
     <template data-if="hasQueueNotice">
       <p class="chrona-intro" role="status" id="store-failed-queue-notice" data-text="queueNotice"></p>
     </template>
+    <template data-if="timersNotKept">
+      <aside class="forma-alert chrona-notice" role="alert" data-tone="attention" id="offline-timers-not-kept">
+        <div class="forma-alert__icon" aria-hidden="true">!</div>
+        <div>
+          <p class="forma-alert__title" data-text="timersNotKeptTitle"></p>
+          <p data-text="timersNotKeptText"></p>
+        </div>
+      </aside>
+    </template>
     <template data-if="offlineTimer">
       <section class="forma-surface chrona-card" aria-labelledby="offline-timer-title" id="offline-timer">
         <h2 class="chrona-section-title" id="offline-timer-title" tabindex="-1">Your timer on this device</h2>
@@ -148,6 +157,15 @@
   </aside>
 
   <main class="chrona-page" id="main" tabindex="-1">
+    <template data-if="timersNotKept">
+      <aside class="forma-alert chrona-notice" role="alert" data-tone="attention" id="timers-not-kept">
+        <div class="forma-alert__icon" aria-hidden="true">!</div>
+        <div>
+          <p class="forma-alert__title" data-text="timersNotKeptTitle"></p>
+          <p data-text="timersNotKeptText"></p>
+        </div>
+      </aside>
+    </template>
     <template data-if="shellUpdate">
       <aside class="forma-alert chrona-notice" role="status" data-tone="info" id="shell-update">
         <div class="forma-alert__icon" aria-hidden="true">i</div>
@@ -535,10 +553,45 @@
               </template>
             </section>
 
+            <template data-if="severalTimers">
+              <section class="forma-surface chrona-card" id="held-timers" aria-labelledby="held-title">
+                <h2 class="chrona-section-title" id="held-title">Timers waiting for you</h2>
+                <p class="chrona-intro" data-text="heldSummary"></p>
+                <ul class="chrona-conflicts" role="list" aria-labelledby="held-title">
+                  <template data-each="heldTimers" data-key="id">
+                    <li class="chrona-conflicts__item">
+                      <p class="chrona-held__line"><strong data-text="title"></strong> <span class="chrona-held__duration" data-text="duration"></span></p>
+                      <p data-text="when"></p>
+                      <template data-if="hasOverlap"><p class="chrona-held__overlap" data-text="overlap"></p></template>
+                      <template data-if="inForm"><p>Shown in the form below.</p></template>
+                      <div class="chrona-conflicts__actions">
+                        <template data-if="canComplete"><button type="button" class="chrona-action chrona-action--primary" data-event="completeHeld" data-bind-aria-label="completeLabel">Complete</button></template>
+                        <template data-if="canDiscard"><button type="button" class="chrona-action chrona-action--secondary" data-event="discardHeld" data-bind-id="discardId" data-bind-aria-label="discardLabel">Discard</button></template>
+                        <template data-if="active"><button type="button" class="chrona-action chrona-action--secondary" data-event="stopOtherTimer" data-bind-aria-label="stopLabel">Stop and hold</button></template>
+                      </div>
+                    </li>
+                  </template>
+                </ul>
+              </section>
+            </template>
+
+            <template data-each="discardQuestions" data-key="id">
+              <section class="forma-alert chrona-notice" id="discard-question" data-tone="attention" aria-labelledby="confirm-discard">
+                <div class="forma-alert__icon" aria-hidden="true">!</div>
+                <div>
+                  <p class="forma-alert__title" id="confirm-discard" tabindex="-1" data-text="question"></p>
+                  <div class="chrona-conflicts__actions">
+                    <button type="button" class="chrona-action chrona-action--secondary" id="discard-confirmed" data-event="discardHeldConfirmed">Discard this time</button>
+                    <button type="button" class="chrona-action chrona-action--primary" id="discard-cancel" data-event="discardHeldCancel">Keep it</button>
+                  </div>
+                </div>
+              </section>
+            </template>
+
             <template data-if="hasStopped">
               <form class="forma-surface chrona-card" id="completion" data-event="saveCompletion" aria-labelledby="completion-title">
                 <p class="chrona-eyebrow">Timer stopped</p>
-                <h2 class="chrona-section-title" id="completion-title" tabindex="-1">Complete this activity.</h2>
+                <h2 class="chrona-section-title" id="completion-title" tabindex="-1" data-text="completionTitle"></h2>
                 <p class="chrona-completion-total" data-text="stoppedTotal"></p>
                 <dl class="forma-facts chrona-facts">
                   <div class="forma-facts__item"><dt>Started</dt><dd data-text="stoppedStarted"></dd></div>
@@ -605,9 +658,16 @@
                   </div>
                 </template>
                 <div class="chrona-form-actions">
-                  <button type="submit" class="chrona-action chrona-action--primary" id="save-completion">Save activity</button>
+                  <!-- Keyed by its timer: each button names the timer it was shown for. -->
+                  <template data-each="completionActions" data-key="id">
+                    <div class="chrona-form-actions__row">
+                      <button type="submit" class="chrona-action chrona-action--primary" id="save-completion" data-bind-name="id">Save activity</button>
+                      <template data-if="canDiscard"><button type="button" class="chrona-action chrona-action--secondary" data-event="discardHeld" data-bind-id="discardId">Discard this time</button></template>
+                    </div>
+                  </template>
                 </div>
-                <p class="forma-alert chrona-notice" data-tone="info">Your time is safe: the stopped duration is held until you save it.</p>
+                <template data-if="heldSafe"><p class="forma-alert chrona-notice" data-tone="info">Your time is safe: the stopped duration is held until you save or discard it.</p></template>
+                <template data-if="heldNotSafe"><p class="forma-alert chrona-notice" data-tone="attention">This time is only in this page. Save it now, and keep the page open until it is saved.</p></template>
               </form>
             </template>
           </div>
@@ -1857,7 +1917,7 @@
             <template data-if="hasConflicts">
               <section class="forma-surface chrona-card" aria-labelledby="conflicts-title" id="conflicts">
                 <h2 class="chrona-section-title" id="conflicts-title">Changes not saved</h2>
-                <p class="chrona-intro">These changed elsewhere before yours were saved. Nothing of yours was discarded: decide what happens to each.</p>
+                <p class="chrona-intro">These were not stored: something changed elsewhere first, or GitHub did not take them. Nothing of yours was discarded: decide what happens to each.</p>
                 <ul class="chrona-conflicts">
                   <template data-each="conflicts" data-key="id">
                     <li class="chrona-conflicts__item" data-bind-data-code="code">
@@ -1867,7 +1927,7 @@
                       <div class="chrona-conflicts__actions">
                         <button type="button" class="chrona-action chrona-action--primary" data-event="redoChange" data-bind-hidden="noRedo" data-text="redoLabel"></button>
                         <button type="button" class="chrona-action chrona-action--primary" data-event="retryChange" data-bind-hidden="noRetry">Try again</button>
-                        <button type="button" class="chrona-action chrona-action--secondary" data-event="keepStored">Keep what is stored</button>
+                        <button type="button" class="chrona-action chrona-action--secondary" data-event="keepStored" data-text="keepLabel"></button>
                       </div>
                     </li>
                   </template>

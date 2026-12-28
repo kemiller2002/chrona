@@ -47,6 +47,7 @@ let internal retentionText =
 let internal identityView (model: Model) =
     let identity = model.Identity
     let notice = identity.Notice
+    let timers = (UpdateHeldTimers.kept model).Length
 
     [ flag "shellVisible" (canWork model)
       flag "screenConfiguring" (identity.Mode = Configuring)
@@ -74,9 +75,11 @@ let internal identityView (model: Model) =
           (let count = UpdateSignOut.unsentCount model
            let changes = if count = 1 then "1 change has" else $"{count} changes have"
 
-           match count, UpdateDeviceTimer.hasKeptTimer model with
-           | 0, true -> "Your timer is on this device. Signing out must not leave it behind without your knowing."
-           | _, true -> changes + " not reached GitHub, and your timer is on this device. Signing out must not leave them behind without your knowing."
+           match count, timers with
+           | 0, 1 -> "Your timer is on this device. Signing out must not leave it behind without your knowing."
+           | 0, n when n > 1 -> $"Your {n} timers are on this device. Signing out must not leave them behind without your knowing."
+           | _, 1 -> changes + " not reached GitHub, and your timer is on this device. Signing out must not leave them behind without your knowing."
+           | _, n when n > 1 -> changes + $" not reached GitHub, and your {n} timers are on this device. Signing out must not leave them behind without your knowing."
            | _ -> changes + " not reached GitHub. Signing out must not leave them behind without your knowing.")
       text "signOutNote" (identity.SignOutNote |> Option.defaultValue "")
       text
@@ -84,9 +87,11 @@ let internal identityView (model: Model) =
           (let count = UpdateSignOut.unsentCount model
            let changes = if count = 1 then "1 change" else $"{count} changes"
 
-           (match count, UpdateDeviceTimer.hasKeptTimer model with
-            | 0, true -> "Discard your timer?"
-            | _, true -> $"Discard {changes} and your timer?"
+           (match count, timers with
+            | 0, 1 -> "Discard your timer?"
+            | 0, n when n > 1 -> $"Discard your {n} timers?"
+            | _, 1 -> $"Discard {changes} and your timer?"
+            | _, n when n > 1 -> $"Discard {changes} and your {n} timers?"
             | _ -> $"Discard {changes}?")
            + " They will not be saved anywhere, and this cannot be undone.")
       // Clearing this device (WI-0057).
@@ -103,10 +108,12 @@ let internal identityView (model: Model) =
       flag "screenStoreFailed" (identity.Mode = SignedInMode && model.Store.Failure.IsSome)
       // A newer Chrona deployed since this page started (WI-0063).
       flag "shellUpdate" model.Shell.Newer.IsSome
-      flag "shellReloadBlocked" (not model.Store.Conflicts.IsEmpty)
+      flag "shellReloadBlocked" (not model.Store.Conflicts.IsEmpty || not (UpdateTimerKeeping.notKept model).IsEmpty)
       text
           "shellUpdateText"
-          (if model.Store.Conflicts.IsEmpty then
+          (if not (UpdateTimerKeeping.notKept model).IsEmpty then
+               "Save or discard the timer this browser could not keep first: reloading loses it."
+           elif model.Store.Conflicts.IsEmpty then
                "Reload when you are ready. Your unsent changes and your timer are kept; text typed into a form and not saved is not."
            else
                "Resolve the changes not saved under More first.")
@@ -122,9 +129,12 @@ let internal identityView (model: Model) =
       flag "offlineStopped" model.Stopped.IsSome
       text
           "offlineStoppedText"
-          (model.Stopped
-           |> Option.map (fun stopped -> $"Stopped: {Format.minutes stopped.TotalMinutes} held. Complete it once your records open.")
-           |> Option.defaultValue "")
+          (match UpdateHeldTimers.heldTimers model with
+           | [] -> ""
+           | [ held ] -> $"Stopped: {Format.minutes held.Stopped.TotalMinutes} held. Complete it once your records open."
+           | several ->
+               let each = several |> List.map (fun held -> Format.minutes held.Stopped.TotalMinutes)
+               $"""{several.Length} stopped and held: {String.Join(", ", each)}. Complete them once your records open.""")
       flag "hasStoreProblems" (not model.Store.Integrity.IsEmpty)
       text "storeProblemSummary" (plural model.Store.Integrity.Length "record needs attention" "records need attention")
       items

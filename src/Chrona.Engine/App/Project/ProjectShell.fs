@@ -105,7 +105,10 @@ let internal storeLines (model: Model) =
     match store.Problem, store.Kind with
     | _, _ when not store.Conflicts.IsEmpty ->
         "attention",
-        "Not saved: changed elsewhere",
+        (if store.Conflicts |> List.forall (fun case -> case.Divergences |> List.forall _.IsStoreRefused) then
+             "Not saved"
+         else
+             "Not saved: changed elsewhere"),
         plural store.Conflicts.Length "change waits" "changes wait"
         + " for your decision under More. Nothing of yours was discarded."
     | Some(Conflict _), _ -> "attention", "Not saved: changed elsewhere", "Resolve it under More."

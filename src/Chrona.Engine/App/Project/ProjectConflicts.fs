@@ -51,6 +51,7 @@ let internal divergenceText (model: Model) (divergence: Reconcile.Divergence) =
     | Reconcile.CandidateChanged(mine, _) -> $"The observation {quoted mine.Observation.ObservationId} from {mine.Observation.SourceSystem} was decided elsewhere first."
     | Reconcile.PeriodsChanged _ -> "The organization's period settings were changed elsewhere first. Review them under More and save again."
     | Reconcile.KeptChanging -> "The records kept changing elsewhere while it was being saved. Nothing was found wrong with it."
+    | Reconcile.StoreRefused reason -> reason
 
 /// The divergence the person can redo through a form, if any: none for one
 /// entry of a change whose entries stand together.
@@ -76,8 +77,10 @@ let internal conflictView (model: Model) =
                   t "title" (conflictTitle case)
                   t "detail" (case.Divergences |> List.map (divergenceText model) |> String.concat " ")
                   t "code" (case.Divergences |> List.map (Reconcile.diagnostic >> code) |> List.distinct |> commaList)
-                  f "noRetry" (case.Divergences <> [ Reconcile.KeptChanging ])
+                  f "noRetry" (not (UpdateResolving.retriable case.Divergences))
                   f "noRedo" redo.IsNone
+                  // Where nothing stored stands against it, there is nothing to keep.
+                  t "keepLabel" (match case.Divergences with [ Reconcile.StoreRefused _ ] -> "Set it aside" | _ -> "Keep what is stored")
                   t "redoLabel" (defaultArg redo "") ] ]
       flag "hasConflictProblems" (model.Problems.ContainsKey ConflictForm)
       items "conflictProblems" (problemItems model ConflictForm)

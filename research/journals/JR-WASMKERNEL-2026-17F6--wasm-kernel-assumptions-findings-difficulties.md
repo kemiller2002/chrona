@@ -650,3 +650,29 @@ passed (strict, 69 engine and 6 kernel files); `npm run build:wasm` published;
 `npx playwright test` (Chromium from `/opt/pw-browsers`) 111/111; the Pages
 deep-link suite 4/4. The visual-baseline suite was left to CI, whose runner
 renders the baselines.
+
+## 2026-12-28 — several held timers in browser storage
+
+### F26 — Core Storage requests in one reply run in order, but there is no compare-and-set
+
+*Verified by reading Limen 0.9.1's core Storage requests and by two-tab
+browser tests (`tests/browser/app-held-timers.spec.js`).* Core Storage offers
+get, set and remove, with no listing, no conditional write and no fact when
+another tab writes. Chrona therefore sends a get before every timer write in
+the same reply, and joins what the get returns with the page's own timers. A
+tab left side by side learns of another tab's change only when it returns,
+loads or writes.
+
+### F27 — Writing two storage entries safely takes one round trip for each
+
+*Verified by `StoreTimerLossTests`, `AppBoundaryTimerTests` and a browser test
+that fills localStorage (`tests/browser/app-held-timers.spec.js`).* Every
+Storage request of one reply is carried out, even when an earlier one failed.
+So two writes in one reply can lose data: the first is refused, and the second
+writes over the only copy. Chrona now asks for one entry at a time. It reads
+the entry, and only when it is what the page expects does the next reply read
+it again and write it. The answer decides whether the other entry may be
+written. This replaces the plan in F26 of one reply with a get before each
+write. A conditional write (write only if the entry still holds this value)
+and a stop at the first refused request would make both steps unnecessary. A
+full localStorage still accepts a value no longer than the one it replaces.

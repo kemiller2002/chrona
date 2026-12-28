@@ -142,6 +142,20 @@ let step (env: Env) (state: State) (inbound: Inbound) =
                     next, sent
 
             next, encode (view next) sent [] (Some handshake)
+    // The other entry still holds what the write relies on: this one is next.
+    | StorageResponse(id, StorageValue found) when (match state.Pending.TryFind id with Some(TimerTrusted(_, holding, _, _, _)) -> holding = found | _ -> false) ->
+        match take id state with
+        | TimerTrusted(_, _, key, replacing, value), state ->
+            let next, sent, _ = requests env state [ Update.SaveTimer(key, replacing, value, None) ]
+            next, encode (view next) sent [] None
+        | _ -> invalidOp "matched above"
+    // The browser holds what the page expects under a timers' key: written now.
+    | StorageResponse(id, StorageValue found) when (match state.Pending.TryFind id with Some(TimerBefore(_, replacing, _)) -> replacing = found | _ -> false) ->
+        match take id state with
+        | TimerBefore(key, replacing, value), state ->
+            let next, sent = timerWrites state key replacing value
+            next, encode (view next) sent [] None
+        | _ -> invalidOp "matched above"
     | other ->
         let state, msg =
             match other with
@@ -204,8 +218,24 @@ let step (env: Env) (state: State) (inbound: Inbound) =
                     match result with
                     | StorageValue value -> state, Some(Update.TimerLoaded(key, value))
                     | StorageFailed _ -> state, Some(Update.TimerLoaded(key, None))
-                // A timer the browser would not keep is still in the page; nothing else changes.
-                | TimerSave, state -> state, None
+                | TimerTrusted(other, _, key, _, value), state ->
+                    match result with
+                    | StorageValue found -> state, Some(Update.TimerFound(other, found))
+                    | StorageFailed reason -> state, Some(Update.TimerSaved(key, value, Result.Error reason))
+                | TimerBefore(key, _, value), state ->
+                    match result with
+                    | StorageValue found -> state, Some(Update.TimerFound(key, found))
+                    | StorageFailed reason -> state, Some(Update.TimerSaved(key, value, Result.Error reason))
+                | TimerBetween(key, replacing), state ->
+                    match result with
+                    | StorageValue found when found <> replacing -> state, Some(Update.TimerReplaced(key, found))
+                    | _ -> state, None
+                // Told either way: what the browser would not keep is only in the page.
+                | TimerSave(Some(key, value)), state ->
+                    match result with
+                    | StorageValue _ -> state, Some(Update.TimerSaved(key, value, Ok()))
+                    | StorageFailed reason -> state, Some(Update.TimerSaved(key, value, Result.Error reason))
+                | TimerSave None, state -> state, None
                 | BridgeCall, state ->
                     answerBridge
                         env

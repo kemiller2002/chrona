@@ -243,15 +243,19 @@ const cors = (origin, request) => ({
  * Returns the cell's reader, `current()` (the repository now), and
  * `reachable(flag)`: while GitHub cannot be reached, every request fails as
  * it does without a network (a routed request is answered even when the
- * context is offline, so this is the fake's to say).
+ * context is offline, so this is the fake's to say). `writable(flag)`: while
+ * the person may not write, every write is refused with 403, as GitHub does.
  */
 export async function serveGitHub(context, initial, origin = "http://127.0.0.1:4321") {
   let state = initial;
   let online = true;
+  let mayWrite = true;
   await context.route(`${API}/**`, async (route) => {
     const request = route.request();
     if (!online) return route.abort("internetdisconnected");
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(origin, request) });
+    if (!mayWrite && request.method() !== "GET")
+      return route.fulfill({ status: 403, headers: { ...cors(origin, request), "content-type": "application/json" }, body: JSON.stringify({ message: "Resource not accessible by personal access token" }) });
     const next = respond(state, { method: request.method(), url: request.url(), body: request.postData() ?? "" });
     state = next.state;
     return route.fulfill({ status: next.response.status, headers: { ...cors(origin, request), "content-type": "application/json" }, body: next.response.body });
@@ -260,6 +264,9 @@ export async function serveGitHub(context, initial, origin = "http://127.0.0.1:4
     current: () => state,
     reachable: (flag) => {
       online = flag;
+    },
+    writable: (flag) => {
+      mayWrite = flag;
     },
     // A commit made outside Chrona: `commitFiles` on the repository now.
     commit: (files, message) => {

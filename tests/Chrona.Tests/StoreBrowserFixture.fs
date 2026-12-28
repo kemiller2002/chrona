@@ -59,6 +59,9 @@ type Browser() =
     member val Storage = Collections.Generic.Dictionary<string, string>()
     /// The browser refuses localStorage requests with this reason, when set.
     member val Refusing: string option = None with get, set
+    /// The entries the browser will not write (its storage is full): removing
+    /// one always works, as it does in a full localStorage.
+    member val Full: string -> bool = (fun _ -> false) with get, set
     /// The browser has Web Locks (every current browser does).
     member val WebLocks = true with get, set
     /// The page negotiated Limen's store pack (IndexedDB).

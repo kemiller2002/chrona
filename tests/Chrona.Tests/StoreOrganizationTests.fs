@@ -198,3 +198,30 @@ let ``an organization with no members at all is not founded by whoever opens it`
     Assert.False(canWork opener.Model)
     Assert.True(viewFlag "screenConfirmAdministrator" opener.Model)
     Assert.DoesNotContain(storedPaths github, fun path -> path.Contains "chrona.member/")
+
+[<Fact>]
+let ``held timers belong to the organization they were timed in, and are there again on return`` () =
+    let config =
+        """{"environment":"production","environmentName":"production","location":{"owner":"acme","repository":"chrona-data","branch":"main","basePath":"deployments"},"identity":{"exchange":"https://fides.test","application":"chrona-test","provider":"github","clientId":"Iv23liTEST","redirectUri":"https://chrona.test/"},"organizations":[{"id":"org_acme","displayName":"Acme Consulting","slug":"acme","timeZone":"America/New_York","administrators":["583231"]},{"id":"org_eu","displayName":"Acme Europe","slug":"acme-eu","timeZone":"Europe/Berlin","administrators":["583231"]}]}"""
+        |> Deployment.parse
+        |> ok
+
+    let device = Device(InMemoryStore(), RepositoryVisibility.Private, "production", octocat, config)
+    device.Open()
+    record device "08:00" "08:30" "Setup"
+
+    for from, until in [ 0.0, 60.0; 70.0, 80.0 ] do
+        device.Now <- start.AddMinutes from
+        device.Ui("timerActivityType", activityType device.Model)
+        device.Ui("timerProject", project device.Model)
+        device.Ui("startTimer", "")
+        device.Now <- start.AddMinutes until
+        device.Ui("stopTimer", "")
+
+    device.Ui("chooseOrganization", "org_eu")
+    Assert.True(device.Model.Stopped.IsNone)
+    Assert.Empty device.Model.Held
+
+    device.Ui("chooseOrganization", "org_acme")
+    Assert.Equal(10, device.Model.Stopped.Value.TotalMinutes)
+    Assert.Equal<int list>([ 60 ], device.Model.Held |> List.map _.Stopped.TotalMinutes)

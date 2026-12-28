@@ -11,6 +11,7 @@ open Chrona.Engine.App.ModelForms
 open Chrona.Engine.App.Model
 open Chrona.Engine.App.Update
 open Chrona.Engine.App.UpdateCommands
+open Chrona.Engine.App.UpdateHeldTimers
 open Chrona.Engine.App.UpdateRecording
 open Chrona.Engine.App.UpdateCorrections
 open Chrona.Engine.App.UpdateReports
@@ -20,6 +21,10 @@ open Chrona.Engine.App.UpdateCandidates
 open Chrona.Engine.App.UpdateMembers
 open Chrona.Engine.App.UpdateResolving
 open Chrona.Engine.App.UpdateSumma
+
+/// Whether a control pressed for a timer means the one it would act on now:
+/// pressed again after that one went, it must not take the next.
+let private names (key: string option) (timer: string option) = key.IsNone || key = timer
 
 let internal month (offset: int) (model: Model) =
     let first = (selectedMonth model).AddMonths offset
@@ -33,7 +38,9 @@ let requirement (name: string) (key: string option) : (Access.Capability * Form)
     | "pauseTimer"
     | "resumeTimer"
     | "stopTimer" -> Some(Access.RecordOwnTime, TimerForm)
-    | "saveCompletion" -> Some(Access.RecordOwnTime, CompletionForm)
+    | "saveCompletion"
+    | "discardHeldConfirmed" -> Some(Access.RecordOwnTime, CompletionForm)
+    | "stopOtherTimer" -> Some(Access.RecordOwnTime, TimerForm)
     | "saveManual" -> Some(Access.RecordOwnTime, ManualForm)
     | "addProject" -> Some(Access.ManageProjects, ReferenceForm)
     | "addActivityType" -> Some(Access.ManageActivityTypes, ReferenceForm)
@@ -161,7 +168,12 @@ let internal onEvent (ctx: Ctx) (name: string) (key: string option) (value: stri
     | "completePurpose" -> completionDraft (fun d -> { d with BusinessPurpose = value }) model
     | "completeTag" -> completionDraft (fun d -> { d with Tags = toggle (defaultArg key "") checkedOn d.Tags }) model
     | "confirmLongTimer" -> { model with LongTimerConfirmed = checkedOn }, []
-    | "saveCompletion" -> saveCompletion ctx model
+    | "saveCompletion" -> if names key (model.Stopped |> Option.map _.Timer.TimerId) then saveCompletion ctx model else model, []
+    | "completeHeld" -> completeHeld key model
+    | "discardHeld" -> askDiscard key model
+    | "discardHeldCancel" -> { model with Discarding = None }, []
+    | "discardHeldConfirmed" -> if names key model.Discarding then discardHeld model else model, []
+    | "stopOtherTimer" -> stopOther ctx key model
 
     | "manualActivityType" -> manualDraft (fun d -> { d with ActivityTypeId = value }) model
     | "manualProject" -> manualDraft (fun d -> { d with ProjectId = value }) model

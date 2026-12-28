@@ -45,6 +45,23 @@ let internal kernelRequest (state: State) (id: string) (call: Bridge.KernelCall)
     | Bridge.Sleep milliseconds when negotiated schedule state -> Ok(Wake(id, milliseconds))
     | Bridge.Sleep _ -> Error Bridge.Done
 
+let private timerWrite (id: string) (key: string) (value: string option) =
+    match value with
+    | Some value -> StorageSet(id, key, value)
+    | None -> StorageRemove(id, key)
+
+/// The timers' entry written, now that the browser was seen to hold what the
+/// page expects there: looked at once more in the same reply, which the
+/// kernel carries out in turn, so what another tab wrote since is told, not
+/// lost.
+let internal timerWrites (state: State) (key: string) (replacing: string option) (value: string option) =
+    let look, write = $"app-{state.Sequence + 1}", $"app-{state.Sequence + 2}"
+
+    { state with
+        Sequence = state.Sequence + 2
+        Pending = state.Pending.Add(look, TimerBetween(key, replacing)).Add(write, TimerSave(Some(key, value))) },
+    [ StorageGet(look, key); timerWrite write key value ]
+
 /// Engine effects to Limen requests, minting the correlation ids. Sign-in and
 /// storage effects start work in their ports; their requests follow on `settle`.
 let internal requests (env: Env) (state: State) (effects: Update.Effect list) =
@@ -128,8 +145,13 @@ let internal requests (env: Env) (state: State) (effects: Update.Effect list) =
                 state, requests, immediate
             | Update.LoadTimer key ->
                 minted (TimerLoad key), requests @ [ StorageGet(id, key) ], immediate
-            | Update.SaveTimer(key, Some value) -> minted TimerSave, requests @ [ StorageSet(id, key, value) ], immediate
-            | Update.SaveTimer(key, None) -> minted TimerSave, requests @ [ StorageRemove(id, key) ], immediate
+            // Read first: `App.step` writes it once the browser answers, if
+            // it holds what the page expects.
+            | Update.SaveTimer(key, replacing, value, Some(other, holding)) ->
+                minted (TimerTrusted(other, holding, key, replacing, value)), requests @ [ StorageGet(id, other) ], immediate
+            | Update.SaveTimer(key, replacing, value, None) ->
+                minted (TimerBefore(key, replacing, value)), requests @ [ StorageGet(id, key) ], immediate
+            | Update.ForgetTimers(key, left) -> minted (TimerSave None), requests @ [ timerWrite id key left ], immediate
             | Update.CheckShell when List.contains "Http" state.Effects ->
                 minted ShellCheck, requests @ [ Http(id, "GET", buildUrl state (env.Now()), [], None, RequestTimeoutMs, []) ], immediate
             | Update.CheckShell -> state, requests, immediate

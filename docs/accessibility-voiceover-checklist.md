@@ -38,6 +38,9 @@ Gestures used below:
 | 12 | Settings > Accessibility > Display & Text Size: turn on Larger Text at the largest size, and Reduce Motion. Return to Chrona. | Text grows with no sideways scrolling and nothing cut off. Nothing moves when you switch screens. |
 | 13 | Turn the phone sideways, then back. | The layout reflows. The tab bar stays reachable, and VoiceOver's position is kept. |
 | 14 | With a storing deployment, turn on Airplane Mode and sign in or reload. | "Your records could not be opened." is read, with the reason. **Try again** is reachable and labelled. |
+| 15 | Track: time and stop two timers of at least 31 seconds each. Swipe through "Timers waiting for you". | It is read as a list of two. Each item reads its work, its time and when it stopped, and each button names its timer. |
+| 16 | Double-tap **Discard** on one, then confirm. | The question names the timer and its time. After it, "Discarded …" is announced once, the other timer is still held, and VoiceOver is not at the top of the page. |
+| 17 | Go to another app and back, with a timer still held. | Nothing is announced about timers unless another tab changed one. |
 
 ## Recorded passes
 

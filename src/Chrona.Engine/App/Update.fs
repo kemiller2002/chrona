@@ -84,6 +84,14 @@ type Msg =
     | DeviceCleared of Result<unit, string>
     /// The device's kept timer under this key, if any (WI-0055).
     | TimerLoaded of key: string * value: string option
+    /// `SaveTimer` wrote nothing: under this key the browser holds this, not
+    /// what the page expected. Another tab kept its timers there meanwhile.
+    | TimerFound of key: string * value: string option
+    /// What `SaveTimer` wrote over after all: another tab wrote it between
+    /// the look and the write.
+    | TimerReplaced of key: string * value: string option
+    /// `SaveTimer` was carried out, or why the browser would not.
+    | TimerSaved of key: string * value: string option * result: Result<unit, string>
     /// The records could not be opened; this many of this account's changes
     /// wait in this browser to be sent.
     | UnsentWaiting of count: int * notice: string option
@@ -190,8 +198,15 @@ type Effect =
     | DiscardUnsent
     /// Read the device's kept timer for this person (WI-0055).
     | LoadTimer of key: string
-    /// Keep the device's timer for this person, or clear it (None).
-    | SaveTimer of key: string * value: string option
+    /// Keep the person's timers under this key, or clear it (None), where the
+    /// browser still holds what the page expects there; answered with
+    /// `TimerSaved`, or `TimerFound` when it holds something else. Where the
+    /// other entry has the copy that makes the write safe, `trusting` names it
+    /// and what it holds as far as the page knows: it is looked at first.
+    | SaveTimer of key: string * replacing: string option * value: string option * trusting: (string * string option) option
+    /// The person leaves without them: what is under this key goes, whatever
+    /// it is, but for `left`.
+    | ForgetTimers of key: string * left: string option
     /// Ask which Chrona build the deployment serves now (WI-0063).
     | CheckShell
     /// Load the page again, to run the newer Chrona.
@@ -218,6 +233,7 @@ let eventNames =
       "goToday"; "goTrack"; "goMore"; "showDate"; "previousDay"; "nextDay"
       "timerActivityType"; "timerProject"; "timerDescription"; "startTimer"; "pauseTimer"; "resumeTimer"; "stopTimer"
       "completeActivityType"; "completeProject"; "completeDescription"; "completePurpose"; "completeTag"; "confirmLongTimer"; "saveCompletion"
+      "completeHeld"; "discardHeld"; "discardHeldCancel"; "discardHeldConfirmed"; "stopOtherTimer"
       "manualActivityType"; "manualProject"; "manualStartDate"; "manualStartTime"; "manualEndDate"; "manualEndTime"
       "manualDescription"; "manualPurpose"; "manualReason"; "manualTag"; "saveManual"
       "newProjectName"; "newActivityTypeName"; "newTagName"; "addProject"; "addActivityType"; "addTag"; "referenceActive"

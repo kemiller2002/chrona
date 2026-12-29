@@ -23,6 +23,7 @@
     <Compile Include="Store/StoreUnsentQueue.fs" />
     <Compile Include="Store/StoreIndex.fs" />
     <Compile Include="Store/StorePage.fs" />
+    <Compile Include="Store/StoreUnseen.fs" />
     <Compile Include="Store/StoreKeeping.fs" />
     <Compile Include="Store/StoreReads.fs" />
     <Compile Include="Store/StoreSync.fs" />

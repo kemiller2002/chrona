@@ -49,6 +49,12 @@ let internal identityView (model: Model) =
     let notice = identity.Notice
     let timers = (UpdateHeldTimers.kept model).Length
 
+    /// With what signing out leaves here that this page cannot open.
+    let withUnseen (said: string) =
+        match model.Store.Unseen with
+        | Some n -> $"{said} {ProjectShell.unseenTitle n}: signing out leaves them here, neither sent nor deleted.".TrimStart()
+        | None -> said
+
     [ flag "shellVisible" (canWork model)
       flag "screenConfiguring" (identity.Mode = Configuring)
       flag "screenMisconfigured" (match identity.Mode with Misconfigured _ -> true | _ -> false)
@@ -70,6 +76,7 @@ let internal identityView (model: Model) =
       flag "accountSignedIn" (identity.Mode = SignedInMode)
       // Signing out with unsent changes (WI-0058).
       flag "signOutChoosing" (identity.SignOut = Some ChoosingUnsent)
+      flag "signOutUnseen" (identity.SignOut = Some LeavingUnseen)
       flag "signOutSending" (identity.SignOut = Some SendingUnsent)
       flag "signOutConfirming" (identity.SignOut = Some ConfirmingDiscard)
       flag "signOutDiscarding" (identity.SignOut = Some DiscardingUnsent)
@@ -81,11 +88,13 @@ let internal identityView (model: Model) =
            let changes = if count = 1 then "1 change has" else $"{count} changes have"
 
            match count, timers with
+           | 0, 0 -> ""
            | 0, 1 -> "Your timer is on this device. Signing out must not leave it behind without your knowing."
            | 0, n when n > 1 -> $"Your {n} timers are on this device. Signing out must not leave them behind without your knowing."
            | _, 1 -> changes + " not reached GitHub, and your timer is on this device. Signing out must not leave them behind without your knowing."
            | _, n when n > 1 -> changes + $" not reached GitHub, and your {n} timers are on this device. Signing out must not leave them behind without your knowing."
-           | _ -> changes + " not reached GitHub. Signing out must not leave them behind without your knowing.")
+           | _ -> changes + " not reached GitHub. Signing out must not leave them behind without your knowing."
+           |> withUnseen)
       text "signOutNote" (identity.SignOutNote |> Option.defaultValue "")
       text
           "signOutDiscardText"
@@ -98,11 +107,27 @@ let internal identityView (model: Model) =
             | _, 1 -> $"Discard {changes} and your timer?"
             | _, n when n > 1 -> $"Discard {changes} and your {n} timers?"
             | _ -> $"Discard {changes}?")
-           + " They will not be saved anywhere, and this cannot be undone.")
+           + " They will not be saved anywhere, and this cannot be undone."
+           |> withUnseen)
       // Clearing this device (WI-0057).
       flag "canClearDevice" (UpdateSignOut.canClearDevice model && identity.DeviceClear.IsNone && identity.SignOut.IsNone)
       flag "clearDeviceConfirming" (identity.DeviceClear = Some ConfirmingClear)
       flag "clearDeviceClearing" (identity.DeviceClear = Some Clearing)
+      text
+          "clearDeviceWarning"
+          (match UpdateSignOut.clearingLoses model with
+           | None -> ""
+           | Some 0 -> "This browser may hold unsent changes that Chrona cannot read. While it does, nothing is cleared."
+           | Some n -> $"This browser holds {ProjectShell.unseenChanges n}, perhaps from another tab or organization. Clearing deletes " + (if n = 1 then "it for good." else "them for good."))
+      text
+          "clearDeviceText"
+          ("The offline copy of the records is removed, for every account used here. Records on GitHub stay."
+           + (match model.Store.Sync.Older with
+              | 0 -> ""
+              | 1 -> " 1 earlier change in its older storage stays."
+              | n -> $" {n} earlier changes in its older storage stay.")
+           + " Close Chrona's other tabs first.")
+      text "clearDeviceConfirmLabel" (match UpdateSignOut.clearingLoses model with Some n when n > 0 -> "Delete, clear and sign out" | _ -> "Clear and sign out")
       flag "hasDeviceNote" identity.DeviceNote.IsSome
       text "deviceNote" (identity.DeviceNote |> Option.defaultValue "")
       flag "accountLocal" (identity.Mode = LocalOnly)
@@ -129,10 +154,14 @@ let internal identityView (model: Model) =
       flag "offlineTimer" (identity.Mode = SignedInMode && model.Store.Failure.IsSome && UpdateDeviceTimer.hasKeptTimer model)
       text
           "offlineWaiting"
-          (match model.Store.Waiting with
-           | 0 -> ""
-           | 1 -> "1 change waits in this browser and is sent when your records open."
-           | n -> $"{n} changes wait in this browser and are sent when your records open.")
+          ([ match model.Store.Waiting with
+             | 0 -> ()
+             | 1 -> "1 change waits in this browser and is sent when your records open."
+             | n -> $"{n} changes wait in this browser and are sent when your records open."
+             match model.Store.Unseen with
+             | Some n -> ProjectShell.unseenTitle n + ". " + ProjectShell.unseenText n
+             | None -> () ]
+           |> String.concat " ")
       flag "offlineStopped" model.Stopped.IsSome
       text
           "offlineStoppedText"

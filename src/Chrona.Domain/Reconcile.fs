@@ -43,7 +43,8 @@ type Divergence =
     /// Time stored on the days submitted is not part of the submission: the
     /// person had not seen it.
     | TimeLeftOut of mine: PeriodReview.PeriodReview * left: Activity list
-    /// The submission to reopen is not stored, or holds nothing any more.
+    /// The submission to reopen is not stored, or holds nothing any more; or
+    /// the one to approve or return was approved already.
     | SubmissionEnded of mine: PeriodReview.PeriodReview
     /// The submission to withdraw was approved since, and the person may not
     /// reopen approved time.
@@ -106,7 +107,7 @@ let private reviewOnly (stored: Activity option) (mine: Activity) =
 /// submitted is submitted again, and none with stored time left out; and
 /// only a submission stored and holding is approved, returned or reopened,
 /// the last by who may.
-let decide (stored: Stored.Stored) (change: StoredChanges.Changed) : Result<StoredChanges.Changed, Divergence list> =
+let private decideAnew (stored: Stored.Stored) (change: StoredChanges.Changed) : Result<StoredChanges.Changed, Divergence list> =
     let activities = stored.Activities.Activities
     let storedActivity (id: string) = activities.TryFind id |> Option.map _.Activity
     let storedReference (item: Reference.Item) = stored.References.TryFind(Stored.referenceKey item) |> Option.map _.Item
@@ -212,10 +213,17 @@ let decide (stored: Stored.Stored) (change: StoredChanges.Changed) : Result<Stor
                 | left -> Some(TimeLeftOut(review, left)))
 
     // An approval, a return or a reopening of a submission that no longer
-    // holds: the step falls as a whole, whatever its time became since.
+    // holds, or an approval or a return of one approved already: the step
+    // falls as a whole, whatever its time became since.
+    let approvedAlready (review: PeriodReview.PeriodReview) =
+        (review.Kind = PeriodReview.Approval || review.Kind = PeriodReview.Rejection)
+        && storedReviews |> List.exists (fun step -> step.Kind = PeriodReview.Approval && step.SubmissionId = review.SubmissionId)
+
     let ended =
         reviews
-        |> List.filter (fun review -> review.Kind <> PeriodReview.Submission && not (PeriodReview.isLive storedReviews review))
+        |> List.filter (fun review ->
+            review.Kind <> PeriodReview.Submission
+            && (not (PeriodReview.isLive storedReviews review) || approvedAlready review))
         |> List.map SubmissionEnded
 
     let approvedSince =
@@ -261,3 +269,40 @@ let decide (stored: Stored.Stored) (change: StoredChanges.Changed) : Result<Stor
                         | Ok path -> not (stored.Audit.ContainsKey(RelativePath.render path))
                         | Error _ -> true) }
     | divergences -> Error divergences
+
+/// Whether a change to time was stored before, though its records changed
+/// again since. A commit is stored whole, so one record that is never
+/// changed and is only this change's tells: its review steps, or without
+/// any its audit entries, all there exactly as sent. (An approver's page
+/// does not read the audit of other people's time.) Each activity must be
+/// there too, in a later revision or as sent. The review state is left out:
+/// a review step keeps the revision (WI-0023), so one made since shows only
+/// there. The audit alone does not tell: it names revisions, not contents,
+/// and two devices may make it alike.
+let private storedBefore (stored: Stored.Stored) (change: StoredChanges.Changed) =
+    let onlyTime = { change with Activities = []; Audit = []; Reviews = [] } = StoredChanges.nothing
+
+    let audited (mine: AuditRecord.Audited) =
+        match AuditRecord.path mine with
+        | Ok path -> stored.Audit.TryFind(RelativePath.render path) = Some mine
+        | Error _ -> false
+
+    let landed (mine: Activity) =
+        match stored.Activities.Activities.TryFind mine.ActivityId with
+        | Some found -> found.Activity.Revision > mine.Revision || { mine with Review = found.Activity.Review } = found.Activity
+        | None -> false
+
+    let reviews = Stored.reviews stored
+
+    let proven =
+        if change.Reviews.IsEmpty then
+            not change.Audit.IsEmpty && List.forall audited change.Audit
+        else
+            change.Reviews |> List.forall (fun mine -> List.contains mine reviews)
+
+    onlyTime && proven && List.forall landed change.Activities
+
+/// The change decided again on what is stored (`decideAnew`); nothing is left
+/// to write of one that was stored before.
+let decide (stored: Stored.Stored) (change: StoredChanges.Changed) : Result<StoredChanges.Changed, Divergence list> =
+    if storedBefore stored change then Ok StoredChanges.nothing else decideAnew stored change

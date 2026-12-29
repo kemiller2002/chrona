@@ -98,8 +98,11 @@ let project (model: Model) : View =
           ("Discard " + plural model.Store.Sync.Earlier "change" "changes" + "? They will not be saved anywhere, and this cannot be undone.")
       flag "leaveWarns" (UpdateTimerKeeping.leaveWarns model)
       flag "offlineInPage" (offlineInPage model.Store.Sync)
-      flag "hasQueueNotice" model.Store.Sync.Notice.IsSome
-      text "queueNotice" (model.Store.Sync.Notice |> Option.defaultValue "")
+      flag "changesUnseen" model.Store.Unseen.IsSome
+      text "changesUnseenTitle" (model.Store.Unseen |> Option.map (fun n -> ProjectShell.unseenTitle n + ".") |> Option.defaultValue "")
+      text "changesUnseenText" (model.Store.Unseen |> Option.map ProjectShell.unseenText |> Option.defaultValue "")
+      flag "hasQueueNotice" (ProjectShell.queueNotice model.Store).IsSome
+      text "queueNotice" (ProjectShell.queueNotice model.Store |> Option.defaultValue "")
       text "queueMode" (queueMode model.Store.Kind model.Store.Sync)
       text "todayLong" (Format.longDate (Model.today model))
       flag "needsReferences" needsReferences

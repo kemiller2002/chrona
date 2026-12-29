@@ -19,9 +19,12 @@ let ok =
     | Ok value -> value
     | Error error -> failwith $"%A{error}"
 
-let configuration (environment: string) =
+let configurationText (environment: string) =
     """{"environment":"ENV","environmentName":"ENV","location":{"owner":"acme","repository":"chrona-data","branch":"main","basePath":"deployments"},"identity":{"exchange":"https://fides.test","application":"chrona-test","provider":"github","clientId":"Iv23liTEST","redirectUri":"https://chrona.test/"},"organizations":[{"id":"org_acme","displayName":"Acme Consulting","slug":"acme","timeZone":"America/New_York","administrators":["583231"]}]}"""
         .Replace("ENV", environment)
+
+let configuration (environment: string) =
+    configurationText environment
     |> Deployment.parse
     |> ok
 

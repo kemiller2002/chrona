@@ -43,9 +43,9 @@ let private decidedTooLate (model: Model) (mine: PeriodReview.PeriodReview) =
 
     let ending =
         model.Reviews
-        |> List.tryFind (fun step ->
-            step.SubmissionId = mine.SubmissionId
-            && (step.Kind = PeriodReview.Reopening || step.Kind = PeriodReview.Rejection))
+        |> List.filter (fun step -> step.SubmissionId = mine.SubmissionId && step.Kind <> PeriodReview.Submission)
+        |> List.sortBy (fun step -> step.Kind = PeriodReview.Approval)
+        |> List.tryHead
 
     let overlaps (step: PeriodReview.PeriodReview) =
         step.ActorId = mine.ActorId && step.Period.Start <= mine.Period.Finish && mine.Period.Start <= step.Period.Finish
@@ -59,7 +59,13 @@ let private decidedTooLate (model: Model) (mine: PeriodReview.PeriodReview) =
         | Some _, true -> $"{name} withdrew it and submitted it again. Review the new submission on the timesheet period."
         | Some _, false -> $"{name} withdrew it. There is nothing to review until they submit it again."
 
-    $"{name}'s time for {periodLabel mine.Period} was not {outcome}: {why} Set this aside."
+    match ending with
+    // Someone else decided first, and it still stands.
+    | Some step when step.Kind = PeriodReview.Approval && mine.Kind = PeriodReview.Approval ->
+        $"{name}'s time for {periodLabel mine.Period} was already approved by {personName model step.By}, so there is nothing left to approve. Set this aside."
+    | Some step when step.Kind = PeriodReview.Approval ->
+        $"{name}'s time for {periodLabel mine.Period} was not returned: it was already approved by {personName model step.By}. An approved period is changed only by reopening it. Set this aside."
+    | _ -> $"{name}'s time for {periodLabel mine.Period} was not {outcome}: {why} Set this aside."
 
 /// What diverged, for the person.
 let internal divergenceText (model: Model) (divergence: Reconcile.Divergence) =

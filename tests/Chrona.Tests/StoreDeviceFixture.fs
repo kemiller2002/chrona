@@ -249,7 +249,7 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
             | ClaimQueue -> store.Claim()
             | DiscardUnsent -> store.Discard()
             | LeaveDevice(choice, unsent) -> store.SignedOut choice unsent
-            | ClearDevice -> store.ClearDevice()
+            | ClearDevice knowing -> store.ClearDevice knowing
             // Fides signs the person out; the page hears it.
             | SignOut -> signingOut <- true
             | _ -> ()

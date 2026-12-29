@@ -142,7 +142,7 @@ type StorePort =
       /// unsent work was kept here (WI-0057, Arca's SignOut.plan).
       SignedOut: Update.UnsentChoice -> int -> unit
       /// Clear Chrona's data from this browser, for every account.
-      ClearDevice: unit -> unit }
+      ClearDevice: int option -> unit }
 
 /// A store that keeps nothing: every commit is acknowledged at once. For a
 /// deployment that configures no location.
@@ -167,4 +167,4 @@ let inMemory (bridge: Bridge) : StorePort =
       Reconnect = fun () -> ()
       Lost = fun () -> ()
       SignedOut = fun _ _ -> ()
-      ClearDevice = fun () -> bridge.Start(async { return [ Update.DeviceCleared(Ok()) ] }) }
+      ClearDevice = fun _ -> bridge.Start(async { return [ Update.DeviceCleared(Ok()) ] }) }

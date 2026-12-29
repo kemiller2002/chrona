@@ -126,6 +126,38 @@ let internal localStamp (model: Model) (instant: DateTimeOffset) =
 let internal leaveIsUnsafe (store: StoreState) =
     store.Pending |> List.exists (fun request -> not (store.Kept.Contains request.CommitId))
 
+/// The unsent changes this browser holds and this page cannot open, as far as
+/// they are counted.
+let internal unseenChanges (count: int) =
+    if count = 0 then "unsent changes" else plural count "unsent change" "unsent changes"
+
+/// That they are there, and what to do.
+let internal unseenTitle (count: int) =
+    (if count = 0 then "This browser may hold " else "This browser holds ") + unseenChanges count + " that Chrona cannot open now"
+
+let internal unseenText (count: int) =
+    let made, missing, them =
+        if count = 1 then
+            "It was", "Unless it reached GitHub since, it is", "it"
+        else
+            "They were", "Those that did not reach GitHub since are", "them"
+
+    $"{made} made in this browser earlier. {missing} not shown here or counted in totals. This browser's storage is probably full. "
+    + $"Free some space on this device, then reload this page to open {them}. Do not clear this site's data before that: it would delete {them}."
+
+/// Changes that wait in this browser's older storage, once nothing else
+/// does, and what sends them.
+let internal olderText (count: int) =
+    let theyAre, them = if count = 1 then "It is", "it" else "They are", "them"
+    $"{theyAre} in this browser's older storage. Reload this page to send {them}."
+
+/// What the person must be told about the kept changes, as it is by now.
+let internal queueNotice (store: StoreState) =
+    if store.Sync.Older > 0 && store.Pending.IsEmpty && store.Conflicts.IsEmpty then
+        Some(plural store.Sync.Older "earlier change waits" "earlier changes wait" + " to be sent. " + olderText store.Sync.Older)
+    else
+        store.Sync.Notice
+
 let internal storeLines (model: Model) =
     let store = model.Store
 
@@ -166,6 +198,14 @@ let internal storeLines (model: Model) =
         "memory",
         "Kept in this tab only",
         "This deployment stores nothing: records last until this tab closes."
+    | _, Durable name when store.Unseen.IsSome ->
+        "attention",
+        "Some changes may not be saved",
+        $"The changes made in this page are saved to {name}. {unseenTitle store.Unseen.Value}: free some space, then reload this page."
+    | _, Durable _ when store.Sync.Older > 0 ->
+        "attention",
+        plural store.Sync.Older "earlier change waits" "earlier changes wait" + " to be sent",
+        olderText store.Sync.Older
     | _, Durable name -> "ok", "All changes saved", $"Saved to {name}."
 
 let internal elapsedSpan (model: Model) (timer: Timer.ActiveTimer) =

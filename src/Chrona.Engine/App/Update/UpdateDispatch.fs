@@ -164,7 +164,10 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
             | HeldElsewhere _, HeldHere -> "This tab now holds your unsent changes and sends them."
             | _ -> model.Announcement
 
-        tended { model with Store = { model.Store with Sync = sync }; Announcement = announcement; QueueRead = true }
+        // What this browser holds is the other tab's to open, and to say.
+        let unseen = if sync.Holder = HeldHere then model.Store.Unseen else None
+        tended { model with Store = { model.Store with Sync = sync; Unseen = unseen }; Announcement = announcement; QueueRead = true }
+    | ChangesUnseen unseen -> { model with Store = { model.Store with Unseen = unseen } }, []
     | ChangesKept(commitIds, problem) ->
         { model with Store = { model.Store with Kept = Set.ofList commitIds; KeepProblem = problem; LeftInPage = model.Store.LeftInPage - Set.ofList commitIds } }, []
     | DeviceCleared(Ok()) ->
@@ -172,6 +175,11 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
             Identity = { model.Identity with DeviceClear = None; DeviceNote = None }
             Announcement = "Chrona's data was cleared from this browser." },
         [ SignOut ]
+    | DeviceHolds changes ->
+        { model with
+            Identity = { model.Identity with DeviceClear = Some ConfirmingClear; DeviceLoss = Some changes }
+            Announcement = "Nothing was cleared yet: this browser holds unsent changes." },
+        []
     | DeviceCleared(Error reason) ->
         { model with Identity = { model.Identity with DeviceClear = None; DeviceNote = Some reason } }, []
     | InboxReconciled status -> { model with Inbox = status }, []
@@ -288,6 +296,7 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
          | "signOutDiscard"
          | "signOutDiscardConfirmed"
          | "signOutCancel"
+         | "signOutAnyway"
          | "clearDevice"
          | "clearDeviceConfirmed"
          | "clearDeviceCancel"
@@ -341,6 +350,14 @@ let internal focusAfter (msg: Msg) (model: Model) (next: Model) =
         | None, Timer.Running _ -> Some "pause-timer"
         | None, Timer.Paused _ -> Some "resume-timer"
         | None, Timer.Idle -> Some "start-timer"
+    // Clearing this browser asks first, or again with what it would lose:
+    // the answer that changes nothing, which also brings both into view.
+    | Ui("clearDevice", _, _, _)
+    | DeviceHolds _ when next.Identity.DeviceClear = Some ConfirmingClear && model.Identity.DeviceClear <> next.Identity.DeviceClear ->
+        Some "clear-device-keep"
+    | Ui("clearDeviceCancel", _, _, _) when model.Identity.DeviceClear = Some ConfirmingClear -> Some "clear-device"
+    | Ui("signOut", _, _, _) when next.Identity.SignOut = Some LeavingUnseen -> Some "sign-out-stay"
+    | Ui("signOutCancel", _, _, _) when model.Identity.SignOut = Some LeavingUnseen -> Some "sign-out"
     | _ -> None
 
 let update (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =

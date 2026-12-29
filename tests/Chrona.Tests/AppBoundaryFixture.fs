@@ -67,7 +67,7 @@ let envWith (answer: StoreRequest -> StoreOutcome) =
               Reconnect = fun () -> ()
               Lost = fun () -> ()
               SignedOut = fun _ _ -> ()
-              ClearDevice = fun () -> () }
+              ClearDevice = fun _ -> () }
           Build = Chrona.Engine.App.Model.Development }
 
     env, requests

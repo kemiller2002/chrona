@@ -215,7 +215,18 @@ account's read cache, except with `ask` when the person keeps unsent
 changes here: then it stays with them. "Clear this device", under More,
 removes the unsent-changes queue and the read cache for every account who
 signed in on the browser, then signs out; it is offered only when nothing
-of the signed-in account's is unsent.
+this page holds for the signed-in account is unsent. If the browser still
+holds other unsent changes (kept by another tab, for another organization, or
+that could not be opened), it says how many and asks again before deleting
+them. Another account's are never deleted this way. If some of what the
+browser keeps cannot be read, it may be another account's: then nothing is
+cleared, and only clearing the site's data in the browser's settings removes
+it. Changes in the browser's older storage (localStorage) stay, and the
+question says so when this account has some waiting.
+
+If the browser's storage is full when Chrona opens, it may be unable to open
+unsent changes kept there before. The page then says so, and what to do: free
+some space and reload. Signing out leaves them where they are.
 
 ## Storage
 

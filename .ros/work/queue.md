@@ -103,4 +103,4 @@
 | WI-0094 | Keep refused time held and never show it as saved | complete |  | medium |
 | WI-0095 | Keep every held timer until the person saves or discards it | complete |  | medium |
 | WI-0096 | Keep submitted time locked, and let work taken for a duplicate count | complete |  | medium |
-| WI-0097 | Never lose recorded time to a slow clock or a closed page | ready |  | medium |
+| WI-0097 | Never lose recorded time to a slow clock or a closed page | complete |  | medium |

@@ -42,6 +42,19 @@ let internal candidateTitle (model: Model) (observation: Observations.Observatio
     | Some description when description.Trim() <> "" -> description
     | _ -> $"Work on {referenceName model Reference.Project observation.ProjectId}"
 
+/// The candidate another was taken for, as the person knows it.
+let internal sameAsText (model: Model) (candidateId: string) =
+    match model.Candidates |> List.tryFind (fun candidate -> candidate.CandidateId = candidateId) with
+    | Some original -> $"{quoted (candidateTitle model original.Observation)}, {timingText model original.Observation}"
+    | None -> candidateId
+
+/// A decision in the candidate's history. One that follows "the same work" is
+/// the person's word that it is not.
+let internal decisionText (model: Model) (earlier: Observations.Decision option) (decision: Observations.Decision) =
+    match earlier |> Option.map _.Disposition, decision.Disposition with
+    | Some(Observations.Duplicate original), (Observations.Pending | Observations.NeedsAttention _) -> $"Separate work, not the same as {original}"
+    | _ -> dispositionText model decision.Disposition
+
 let internal statusLabels = [ "awaiting", "Awaiting a decision"; "decided", "Decided"; "all", "All" ]
 
 let internal candidatesView (model: Model) =
@@ -61,6 +74,13 @@ let internal candidatesView (model: Model) =
             | _ -> true)
         |> List.filter (fun candidate -> query.Source |> Option.forall ((=) candidate.Observation.SourceSystem))
         |> List.sortBy (fun candidate -> candidate.ReceivedAt, candidate.CandidateId)
+
+    // What was taken for the same work as another is not listed as waiting:
+    // the one it was taken for says so.
+    let takenFor (candidate: Observations.Candidate) =
+        match visible |> List.filter (fun other -> other.Disposition = Observations.Duplicate candidate.CandidateId) with
+        | [] -> ""
+        | alike -> $" · {alike.Length} taken for the same work, under Decided"
 
     let sources = visible |> List.map _.Observation.SourceSystem |> List.distinct |> List.sort
 
@@ -92,7 +112,7 @@ let internal candidatesView (model: Model) =
           [ for candidate in shown ->
                 [ t "id" candidate.CandidateId
                   t "title" (candidateTitle model candidate.Observation)
-                  t "detail" $"{candidate.Observation.SourceSystem} · {timingText model candidate.Observation}"
+                  t "detail" $"{candidate.Observation.SourceSystem} · {timingText model candidate.Observation}{takenFor candidate}"
                   t "state" (dispositionText model candidate.Disposition)
                   t "href" (hrefOf model (Places.Candidate candidate.CandidateId)) ] ] ]
 
@@ -104,6 +124,15 @@ let internal candidateView (model: Model) =
 
     let draft = model.CandidateDraft
     let observation = candidate |> Option.map _.Observation
+
+    // Taken for the same work as another: the person may say it is not.
+    let sameAs =
+        candidate
+        |> Option.bind (fun c ->
+            match c.Disposition with
+            | Observations.Duplicate original -> Some original
+            | _ -> None)
+
     let field (read: Observations.Observation -> string) = observation |> Option.map read |> Option.defaultValue ""
 
     [ flag "screenCandidate" (shows model (function Places.Candidate _ -> true | _ -> false))
@@ -133,7 +162,11 @@ let internal candidateView (model: Model) =
                     [ t "id" (string index)
                       t "who" (if decision.By = "chrona" then "Chrona" else personName model decision.By)
                       t "when" (localStamp model decision.At)
-                      t "what" (dispositionText model decision.Disposition) ] ]
+                      t "what" (decisionText model (if index = 0 then None else Some c.Decisions[index - 1]) decision) ] ]
+      flag "candidateTakenForSame" (sameAs.IsSome && permits model Access.RecordOwnTime)
+      text "candidateSameAs" (sameAs |> Option.map (sameAsText model) |> Option.defaultValue "")
+      text "candidateSameAsHref" (sameAs |> Option.map (Places.Candidate >> hrefOf model) |> Option.defaultValue "")
+      flag "hasSameProblems" (sameAs.IsSome && model.Problems.ContainsKey CandidateForm)
       flag "candidateDecidable" (candidate |> Option.exists decidable && permits model Access.RecordOwnTime)
       items "candidateTypeOptions" (options model Reference.ActivityType draft.ActivityTypeId)
       flag "candidateTypeUnset" (draft.ActivityTypeId = "")

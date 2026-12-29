@@ -324,6 +324,10 @@ let internal focusAfter (msg: Msg) (model: Model) (next: Model) =
         | _ -> None
     // A held timer chosen, or stopped from here: its form.
     | Ui(("completeHeld" | "stopOtherTimer"), _, _, _) when next.Stopped.IsSome && next.Stopped <> model.Stopped -> Some "completion-title"
+    // Said to be separate: what to decide takes the question's place.
+    | Ui("separateWork", _, _, _) when next.Problems.TryFind CandidateForm = None && next.Candidates <> model.Candidates -> Some "candidate-decide-title"
+    // One of several submissions reopened: its button is gone.
+    | Ui("reopenPeriod", Some _, _, _) when next.Reviews.Length > model.Reviews.Length -> Some "period-review-title"
     // Discarding asks first: the question's answer takes the button's place.
     | Ui("discardHeld", _, _, _) when next.Discarding.IsSome -> Some "confirm-discard"
     | Ui("discardHeldCancel", _, _, _) -> model.Discarding |> Option.map (fun id -> $"discard-{id}")

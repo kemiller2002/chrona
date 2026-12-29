@@ -78,6 +78,9 @@ let internal cadenceLabel =
     | Periods.SemiMonthly -> "Twice a month"
     | Periods.Monthly -> "Monthly"
 
+let private closedText (model: Model) (last: PeriodReview.PeriodReview) =
+    if UpdatePeriods.mayReopen model last then "Closed: reopen it to change its time." else $"Closed. {cannotReopen model last}"
+
 /// The person's own period as reviewed, in words (14).
 let internal reviewStateText (model: Model) (state: PeriodReview.PeriodState) =
     match state with
@@ -86,10 +89,21 @@ let internal reviewStateText (model: Model) (state: PeriodReview.PeriodState) =
         $"Submitted {localStamp model submission.At}; waiting for approval. Its time cannot be changed until it is approved, returned or reopened."
     | PeriodReview.Closed({ Kind = PeriodReview.Approval } as approval) ->
         let note = approval.Note |> Option.map (fun note -> $" \"{note}\"") |> Option.defaultValue ""
-        $"Approved by {personName model approval.By} {localStamp model approval.At}.{note} Closed: reopen it to change its time."
-    | PeriodReview.Closed submission -> $"Submitted {localStamp model submission.At}. Closed: reopen it to change its time."
+        $"Approved by {personName model approval.By} {localStamp model approval.At}.{note} {closedText model approval}"
+    | PeriodReview.Closed submission -> $"Submitted {localStamp model submission.At}. {closedText model submission}"
     | PeriodReview.Returned rejection ->
         $"Returned by {personName model rejection.By} {localStamp model rejection.At}: {defaultArg rejection.Note String.Empty} Correct it and submit it again."
+
+/// What of a period was submitted, or returned, as another period than it is
+/// now (its length changed, or only part of it was left to submit), by day.
+/// None where it was only ever submitted whole.
+let private partsOf (model: Model) (period: Periods.Period) =
+    let actorId = model.Session.ActorId
+    let parts = PeriodReview.heldIn model.Reviews actorId period @ PeriodReview.returnedIn model.Reviews actorId period
+
+    match parts with
+    | [ only ] when only.Period = period -> []
+    | parts -> parts |> List.sortBy _.Period.Start
 
 /// A timesheet period's own page: its summary and its days (15).
 let internal periodPage (model: Model) =
@@ -101,22 +115,83 @@ let internal periodPage (model: Model) =
     let period = Periods.containing model.PeriodConfig on
     let summary = Periods.summarize model.PeriodConfig [ billing model ] (Model.today model) (mine model) period
     let counted = mine model |> List.filter (fun a -> consumesTime a && Periods.contains period a.Occurrence.LocalDate)
-    let state = PeriodReview.stateOf model.PeriodConfig.ApprovalRequired model.Reviews model.Session.ActorId period
+    let actorId = model.Session.ActorId
+    let stateOf = PeriodReview.stateOf model.PeriodConfig.ApprovalRequired model.Reviews actorId
+    let state = stateOf period
+    let parts = partsOf model period
+    let held = PeriodReview.heldIn model.Reviews actorId period
+    let mayReopen = UpdatePeriods.mayReopen model
+
+    // Nothing is totalled, or said to be missing, of a month not read.
+    let monthRead (date: DateOnly) = UpdatePlaces.monthsRead model { Start = date; Finish = date }
+    let read = UpdatePlaces.monthsRead model period
+    let ifRead (value: string) = if read then value else "Not read yet"
+
+    let notPart = "Some of this period's time was not part of what was submitted. It is listed below."
+    let uncovered = PeriodReview.uncovered model.Reviews actorId period (mine model)
+
+    let unread =
+        if model.Store.Reading.IsEmpty then
+            "Some of this period could not be read yet, so its totals are not shown. If you are offline, it can be read once you are online."
+        else
+            "Reading this period's records from GitHub…"
+
+    // Time on the days no submission holds: what submitting would submit.
+    let left =
+        PeriodReview.unsubmittedDays model.Reviews actorId period
+        |> List.exists (fun run -> not (PeriodReview.submittable actorId run counted).IsEmpty)
 
     [ flag "screenPeriod" (shows model (function Places.ThisPeriod | Places.Period _ -> true | _ -> false))
       text "periodPageTitle" (periodLabel period)
       text "periodPageCadence" $"{cadenceLabel model.PeriodConfig.Cadence} timesheet period"
-      text "periodPageExact" (Format.minutes summary.ExactMinutes)
-      text "periodPageBillable" (Format.minutes summary.BillableMinutes)
-      text "periodPageNonBillable" (Format.minutes summary.NonBillableMinutes)
-      text "periodPageUnclassified" (Format.minutes summary.UnclassifiedMinutes)
-      text "periodPageSubmission" (submissionText summary.Submission)
-      text "periodPageApproval" (approvalText summary.Approval)
-      items "periodDays" (dayRows model None period.Start period.Finish counted)
+      text "periodPageExact" (ifRead (Format.minutes summary.ExactMinutes))
+      text "periodPageBillable" (ifRead (Format.minutes summary.BillableMinutes))
+      text "periodPageNonBillable" (ifRead (Format.minutes summary.NonBillableMinutes))
+      text "periodPageUnclassified" (ifRead (Format.minutes summary.UnclassifiedMinutes))
+      text "periodPageSubmission" (ifRead (submissionText summary.Submission))
+      text "periodPageApproval" (ifRead (approvalText summary.Approval))
+      items
+          "periodDays"
+          (dayRows model None period.Start period.Finish counted
+           |> List.mapi (fun offset row ->
+               if monthRead (period.Start.AddDays offset) then
+                   row
+               else
+                   row |> List.map (function "total", _ -> t "total" "Not read yet" | "count", _ -> t "count" "" | other -> other)))
       // Submitting, reopening and approving (WI-0036).
-      text "periodReviewState" (reviewStateText model state)
-      flag "canSubmitPeriod" (not (PeriodReview.isHeld state) && not counted.IsEmpty && permits model Access.SubmitOwnTime)
-      flag "periodHeld" (PeriodReview.isHeld state)
+      text
+          "periodReviewState"
+          (match parts, left with
+           | _ when not read -> unread
+           | [], _ when uncovered.IsEmpty -> reviewStateText model state
+           | [], _ -> $"{reviewStateText model state} {notPart}"
+           | _ when not uncovered.IsEmpty -> notPart
+           | _, true -> "Some of this period is not submitted yet. Submitting it leaves out the days already submitted."
+           | _, false -> "Everything recorded in this period is submitted, in the parts below.")
+      flag "canSubmitPeriod" (left && permits model Access.SubmitOwnTime)
+      text "submitPeriodLabel" (if PeriodReview.heldIn model.Reviews actorId period |> List.isEmpty then "Submit this period" else "Submit the days left")
+      flag "hasPeriodParts" (not parts.IsEmpty)
+      flag "periodHeld" (not held.IsEmpty)
+      flag "canReopenPeriod" (held |> List.exists mayReopen)
+      flag "periodHeldWhole" (parts.IsEmpty && held |> List.exists mayReopen)
+      // On submitted days, but in no submission: nobody reviews it.
+      flag "hasUncoveredTime" (not uncovered.IsEmpty)
+      text
+          "uncoveredHelp"
+          (match held |> List.tryFind (mayReopen >> not) with
+           | None -> "Nobody reviews this time as it stands. Reopen the submission that holds its day, then submit it again with this time in it."
+           | Some last -> $"Nobody reviews this time as it stands. {cannotReopen model last}")
+      items "uncoveredTime" [ for a in uncovered do [ t "id" a.ActivityId; t "title" (activityLabel a); t "total" (Format.minutes a.Minutes) ] ]
+      items
+          "periodSubmissions"
+          [ for part in parts do
+                let state = stateOf part.Period
+
+                [ t "id" part.SubmissionId
+                  t "span" (periodLabel part.Period)
+                  t "state" (reviewStateText model state)
+                  t "reopenLabel" $"Reopen {periodLabel part.Period}"
+                  f "notHeld" (not (PeriodReview.isHeld state && mayReopen part)) ] ]
       text "reopenReason" model.ReopenReason
       flag "hasReviewProblems" (model.Problems.ContainsKey ReviewForm)
       items "reviewProblems" (problemItems model ReviewForm)

@@ -40,6 +40,24 @@ let internal sendCandidate (ctx: Ctx) (activities: Activity list) (entries: Ledg
             CandidateDraftFor = ""
             CandidateReason = "" }
 
+/// The person says the candidate on screen, taken for the same work as
+/// another, is separate work: stored at once, so it is not asked again. It
+/// is then theirs to accept, or not, like any other.
+let internal separateWork (ctx: Ctx) (model: Model) =
+    match candidateOnScreen model, zoneOrProblem model with
+    | None, _ -> model, []
+    | _, Error problems -> withProblems CandidateForm problems model, []
+    | Some candidate, Ok zone ->
+        let context: Observations.DecisionContext =
+            { Ledger = commandContext ctx model zone
+              Zone = zone }
+
+        match Observations.separate context candidate.CandidateId candidate.Revision (inboxOf model) with
+        | Error problems -> withProblems CandidateForm problems model, []
+        | Ok inbox ->
+            { clear CandidateForm model with Announcement = "Kept as separate work. Nothing is recorded yet: accept it to save its time." }
+            |> sendCandidate ctx [] [] inbox.Candidates[candidate.CandidateId]
+
 /// Accepts the candidate on screen as one activity, classified as the
 /// person says (expansion 19, 26): every ordinary rule still applies, and
 /// time in a submitted or closed period is refused until it is reopened.

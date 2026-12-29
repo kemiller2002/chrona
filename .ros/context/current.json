@@ -4,7 +4,7 @@
   "repository": "chrona",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-13T23:27:16.701Z",
-  "updatedAt": "2026-12-28T13:57:27Z",
+  "updatedAt": "2026-12-29T02:32:40Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -3955,6 +3955,48 @@
       },
       "completedAt": "2026-12-28T13:57:27Z",
       "conclusion": "Every stopped timer is held until decided, across tabs and failed writes; 619 tests pass"
+    },
+    {
+      "id": "WI-0096",
+      "type": "task",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Chrona.Domain/PeriodReview.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Chrona.Tests/StorePeriodLockTests.fs"
+        }
+      ],
+      "updatedAt": "2026-12-29T02:32:40Z",
+      "telemetryExecutionIds": [
+        "EXE-20261229T023236909Z-df279535"
+      ],
+      "latestCheckpoint": {
+        "id": "dcd04414df78caabddae1697",
+        "recordedAt": "2026-12-29T02:32:39Z",
+        "executionId": "EXE-20261229T023236909Z-df279535",
+        "repository": "chrona",
+        "branch": "claude/duplicates-and-period-locks",
+        "commit": "5f196ae3def5cef21b574fe67f14f6355790e6ad",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/chrona"
+        },
+        "remoteBranch": "claude/duplicates-and-period-locks",
+        "remoteCommit": "5f196ae3def5cef21b574fe67f14f6355790e6ad",
+        "summary": "Submitted time stays locked until reopened, across devices and offline; separate work counts; 675 tests pass",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-29T02:32:40Z",
+      "conclusion": "Submitted time stays locked until reopened, across devices and offline; separate work counts; 675 tests pass"
     }
   ]
 }

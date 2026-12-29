@@ -346,6 +346,35 @@ let accept (context: DecisionContext) (activityId: string) (candidateId: string)
 
                 { inbox with Candidates = inbox.Candidates.Add(candidateId, decide context candidate disposition) }, next)))
 
+/// A person says a candidate taken for the same work as another is separate
+/// work: it is theirs to decide like any other from then on, and the two are
+/// not matched again. Only a person says so (receiving an observation again
+/// never decides it twice), and it records no time: accepting it still
+/// passes every ordinary rule, overlap included. The decision it was
+/// received with stays in its history, which is how the pair is remembered.
+let separate (context: DecisionContext) (candidateId: string) (expectedRevision: int) (inbox: Inbox) =
+    match inbox.Candidates.TryFind candidateId with
+    | None -> Error [ UnknownActivity candidateId ]
+    | Some candidate when candidate.Revision <> expectedRevision -> Error [ RevisionConflict(expectedRevision, candidate.Revision) ]
+    | Some({ Disposition = Duplicate _ } as candidate) ->
+        let disposition =
+            match problems context.Ledger.At candidate.Observation with
+            | [] -> Pending
+            | found -> NeedsAttention found
+
+        Ok { inbox with Candidates = inbox.Candidates.Add(candidateId, decide context candidate disposition) }
+    | Some _ -> Error [ IllegalTransition("Candidate", "separate") ]
+
+/// The candidate this one was taken for until a person said it is separate
+/// work.
+let separatedFrom (candidate: Candidate) =
+    candidate.Decisions
+    |> List.pairwise
+    |> List.tryPick (fun (before, after) ->
+        match before.Disposition, after.Disposition with
+        | Duplicate original, (Pending | NeedsAttention _) -> Some original
+        | _ -> None)
+
 /// Rejects a candidate; it stays, with its reason (27).
 let reject (context: DecisionContext) (candidateId: string) (expectedRevision: int) (reason: string) (inbox: Inbox) =
     if String.IsNullOrWhiteSpace reason then

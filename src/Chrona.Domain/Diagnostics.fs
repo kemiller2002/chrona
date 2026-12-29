@@ -47,6 +47,10 @@ type Diagnostic =
     | SubmittedPeriodRestriction of periodStart: System.DateOnly
     /// A period with no recorded time of the person's to submit.
     | NoTimeToSubmit of periodStart: System.DateOnly
+    /// A month of the period was not read: it is submitted or reopened whole.
+    | PeriodNotRead of periodStart: System.DateOnly
+    /// Time stored on the days submitted was not part of the submission.
+    | TimeLeftOutOfSubmission of periodStart: System.DateOnly
     /// No submission with this id is known.
     | UnknownSubmission of submissionId: string
     | NotBillableActivity of activityId: string
@@ -152,6 +156,8 @@ let code =
     | StaleApproval _ -> "CHRONA.REVIEW.STALE_APPROVAL"
     | SubmittedPeriodRestriction _ -> "CHRONA.REVIEW.SUBMITTED_PERIOD"
     | NoTimeToSubmit _ -> "CHRONA.REVIEW.NOTHING_TO_SUBMIT"
+    | PeriodNotRead _ -> "CHRONA.REVIEW.PERIOD_NOT_READ"
+    | TimeLeftOutOfSubmission _ -> "CHRONA.REVIEW.TIME_LEFT_OUT"
     | UnknownSubmission _ -> "CHRONA.REVIEW.UNKNOWN_SUBMISSION"
     | NotBillableActivity _ -> "CHRONA.PUBLICATION.NOT_BILLABLE"
     | AlreadyPublished _ -> "CHRONA.PUBLICATION.DUPLICATE"

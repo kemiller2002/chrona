@@ -185,3 +185,12 @@ let isEmpty (changed: StoredChanges.Changed) =
     && changed.Candidates.IsEmpty
     && changed.Receipts.IsEmpty
     && changed.Consumed.IsEmpty
+
+/// The dates whose records decide a change again: its time, the periods it
+/// submits or reopens, and when its candidates were last decided, which is
+/// where each is stored.
+let datesOf (changed: StoredChanges.Changed) =
+    (changed.Activities |> List.map _.Occurrence.LocalDate)
+    @ (changed.Reviews |> List.collect (fun review -> [ review.Period.Start; review.Period.Finish ]))
+    @ (changed.Candidates |> List.collect (fun candidate -> candidate.Decisions |> List.map (fun decision -> DateOnly.FromDateTime decision.At.UtcDateTime)))
+    |> List.distinct

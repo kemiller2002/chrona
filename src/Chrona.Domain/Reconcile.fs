@@ -34,6 +34,20 @@ type Divergence =
     | PeriodsChanged of mine: Periods.PeriodConfig * stored: Periods.PeriodConfig option
     /// The person's time overlaps time stored since.
     | OverlapsStored of mine: Activity * stored: Activity
+    /// The time is in a period submitted since, or one this page had not read:
+    /// it is reopened first (14).
+    | TimeSubmitted of mine: Activity * held: PeriodReview.PeriodReview
+    /// Some of the days submitted here were submitted elsewhere first: no day
+    /// is submitted twice.
+    | SubmittedAlready of mine: PeriodReview.PeriodReview * held: PeriodReview.PeriodReview
+    /// Time stored on the days submitted is not part of the submission: the
+    /// person had not seen it.
+    | TimeLeftOut of mine: PeriodReview.PeriodReview * left: Activity list
+    /// The submission to reopen is not stored, or holds nothing any more.
+    | SubmissionEnded of mine: PeriodReview.PeriodReview
+    /// The submission to withdraw was approved since, and the person may not
+    /// reopen approved time.
+    | ApprovedSince of mine: PeriodReview.PeriodReview
     /// The repository moved on every attempt; nothing was found wrong.
     | KeptChanging
     /// It was not stored, for this reason, and what is stored does not
@@ -51,6 +65,11 @@ let diagnostic =
     | PeriodsChanged _ -> SemanticConflict("configuration", PeriodConfigRecord.Id)
     | CandidateChanged(mine, _) -> SemanticConflict("candidate", mine.CandidateId)
     | OverlapsStored(_, stored) -> OverlapsActivity stored.ActivityId
+    | TimeSubmitted(_, held)
+    | SubmittedAlready(_, held) -> SubmittedPeriodRestriction held.Period.Start
+    | TimeLeftOut(mine, _) -> TimeLeftOutOfSubmission mine.Period.Start
+    | SubmissionEnded mine -> SemanticConflict("submission", mine.SubmissionId)
+    | ApprovedSince _ -> UnauthorizedCapability(Access.capabilityName Access.ReopenTime)
     | KeptChanging -> StoreKeptChanging
     | StoreRefused reason -> StorageOperationRefused reason
 
@@ -83,7 +102,10 @@ let private reviewOnly (stored: Activity option) (mine: Activity) =
 /// or every divergence found. A record already stored exactly as asked (an
 /// earlier attempt landed) needs nothing; one the change made must be the
 /// next revision of the stored one; new or changed time must not overlap
-/// the time stored for other activities.
+/// the time stored for other activities, nor be in time submitted; no day
+/// submitted is submitted again, and none with stored time left out; and
+/// only a submission stored and holding is approved, returned or reopened,
+/// the last by who may.
 let decide (stored: Stored.Stored) (change: StoredChanges.Changed) : Result<StoredChanges.Changed, Divergence list> =
     let activities = stored.Activities.Activities
     let storedActivity (id: string) = activities.TryFind id |> Option.map _.Activity
@@ -149,7 +171,79 @@ let decide (stored: Stored.Stored) (change: StoredChanges.Changed) : Result<Stor
             |> List.choose (fun id -> others |> List.tryFind (fun other -> other.ActivityId = id))
             |> List.map (fun other -> OverlapsStored(mine, other)))
 
-    match changedActivities @ changedReferences @ changedMembers @ changedPeriods @ changedCandidates @ gone @ overlapping with
+    // A review step already stored (an earlier attempt landed) is not written again.
+    let reviews =
+        change.Reviews
+        |> List.filter (fun review ->
+            match ReviewRecord.path review with
+            | Ok path -> not (stored.Reviews.ContainsKey(RelativePath.render path))
+            | Error _ -> true)
+
+    let storedReviews = Stored.reviews stored
+
+    // Review steps change the review state of time they hold; anything else
+    // changes the time itself, whatever it is sent with: a change refused
+    // before may come again with the review step made after it.
+    let submitted =
+        pending
+        |> List.filter (fun mine -> not (reviewOnly (storedActivity mine.ActivityId) mine))
+        |> List.collect (fun mine ->
+            mine :: Option.toList (storedActivity mine.ActivityId)
+            |> List.collect (fun activity ->
+                let date = activity.Occurrence.LocalDate
+                PeriodReview.heldIn storedReviews activity.ActorId { Start = date; Finish = date })
+            |> List.distinct
+            |> List.map (fun held -> TimeSubmitted(mine, held)))
+
+    let submissions = reviews |> List.filter (fun review -> review.Kind = PeriodReview.Submission)
+
+    let leftOut =
+        submissions
+        |> List.choose (fun review ->
+            let covered = review.Covered |> List.map fst |> Set.ofList
+
+            activities
+            |> Map.toList
+            |> List.map (fun (_, found) -> found.Activity)
+            |> PeriodReview.submittable review.ActorId review.Period
+            |> List.filter (fun found -> not (covered.Contains found.ActivityId))
+            |> function
+                | [] -> None
+                | left -> Some(TimeLeftOut(review, left)))
+
+    // An approval, a return or a reopening of a submission that no longer
+    // holds: the step falls as a whole, whatever its time became since.
+    let ended =
+        reviews
+        |> List.filter (fun review -> review.Kind <> PeriodReview.Submission && not (PeriodReview.isLive storedReviews review))
+        |> List.map SubmissionEnded
+
+    let approvedSince =
+        reviews
+        |> List.filter (fun review -> review.Kind = PeriodReview.Reopening)
+        |> List.filter (fun review ->
+            let needed = PeriodReview.reopeningNeeds storedReviews review.ActorId review.Period
+            storedMember review.By |> Option.exists (fun found -> not (found.Capabilities.Contains needed)))
+        |> List.map ApprovedSince
+
+    let submittedAlready =
+        submissions
+        |> List.collect (fun review -> PeriodReview.heldIn storedReviews review.ActorId review.Period |> List.map (fun held -> SubmittedAlready(review, held)))
+
+    let diverged =
+        changedActivities
+        @ changedReferences
+        @ changedMembers
+        @ changedPeriods
+        @ changedCandidates
+        @ gone
+        @ overlapping
+        @ submitted
+        @ submittedAlready
+        @ leftOut
+        @ approvedSince
+
+    match (if ended.IsEmpty then diverged else ended) with
     | [] ->
         Ok
             { change with
@@ -158,13 +252,7 @@ let decide (stored: Stored.Stored) (change: StoredChanges.Changed) : Result<Stor
                 References = references
                 Members = members
                 Periods = periods
-                // A review step already stored (an earlier attempt landed) is not written again.
-                Reviews =
-                    change.Reviews
-                    |> List.filter (fun review ->
-                        match ReviewRecord.path review with
-                        | Ok path -> not (stored.Reviews.ContainsKey(RelativePath.render path))
-                        | Error _ -> true)
+                Reviews = reviews
                 // An audit entry already stored (an earlier attempt landed) is not written again.
                 Audit =
                     change.Audit

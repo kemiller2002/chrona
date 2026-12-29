@@ -41,6 +41,8 @@ Gestures used below:
 | 15 | Track: time and stop two timers of at least 31 seconds each. Swipe through "Timers waiting for you". | It is read as a list of two. Each item reads its work, its time and when it stopped, and each button names its timer. |
 | 16 | Double-tap **Discard** on one, then confirm. | The question names the timer and its time. After it, "Discarded …" is announced once, the other timer is still held, and VoiceOver is not at the top of the page. |
 | 17 | Go to another app and back, with a timer still held. | Nothing is announced about timers unless another tab changed one. |
+| 18 | Open a candidate taken for the same work as another (Candidates, then Decided). Double-tap **This is separate work**. | "Is this separate work?" is read as a heading, and the button's hint says the two will not be asked about again. After it, "Kept as separate work. ..." is announced once and VoiceOver is at "Accept it as your time". |
+| 19 | Submit a week, change the period length to monthly, open the month's page, type a reason and double-tap the button that reopens the week. | The list is read as "Submitted in parts". The button names its days ("Reopen Oct 5 – Oct 11"). After it, "Reopened ..." is announced once and VoiceOver is at "Your timesheet". |
 
 ## Recorded passes
 

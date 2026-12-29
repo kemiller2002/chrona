@@ -34,64 +34,80 @@ let internal savePeriodSettings (ctx: Ctx) (model: Model) =
         Announcement = "Period settings saved." }
     |> sendRequest { emptyRequest (ctx.NewId "COMMIT") with Periods = Some saved }
 
-/// Sends a review step with the activities it changed and its audit entry.
-let internal sendReview (ctx: Ctx) (changedActivities: Activity list) (entries: Ledger.AuditEntry list) (review: PeriodReview.PeriodReview) (model: Model) =
+/// Sends review steps with the activities they changed and their audit
+/// entries, as one change.
+let internal sendReviews (ctx: Ctx) (changedActivities: Activity list) (entries: Ledger.AuditEntry list) (reviews: PeriodReview.PeriodReview list) (model: Model) =
     sendRequest
         { emptyRequest (ctx.NewId "COMMIT") with
             Activities = changedActivities
-            Reviews = [ review ]
+            Reviews = reviews
             Audit = AuditRecord.place changedActivities entries }
-        { model with Reviews = model.Reviews @ [ review ] }
+        { model with Reviews = model.Reviews @ reviews }
 
-/// Submits the person's period on screen (14).
+let private spanText (period: Periods.Period) = $"{Format.longDate period.Start} to {Format.longDate period.Finish}"
+
+/// A period is submitted or reopened whole: not while a month of it is still
+/// unread, or time in it would be left out. It is read again meanwhile.
+let private stillReading (period: Periods.Period) (model: Model) =
+    model |> withProblems ReviewForm [ PeriodNotRead period.Start ] |> readNeeded
+
+/// Whether the person may reopen this submission of theirs, as it stands.
+let mayReopen (model: Model) (submission: PeriodReview.PeriodReview) =
+    PeriodReview.reopeningNeeds model.Reviews submission.ActorId submission.Period
+    |> Access.authorize model.Roster model.Session.OrganizationId model.Session.ActorId
+    |> Result.isOk
+
+/// Submits what is not submitted yet of the person's period on screen (14).
 let internal submitPeriod (ctx: Ctx) (model: Model) =
+    let period = selectedPeriod model
+
     match zoneOrProblem model with
     | Error problems -> withProblems ReviewForm problems model, []
+    | Ok _ when not (monthsRead model period) -> stillReading period model
     | Ok zone ->
-        let period = selectedPeriod model
-
-        match PeriodReview.submit (commandContext ctx model zone) model.PeriodConfig model.Reviews (ctx.NewId "SUB") period model.Ledger with
+        match PeriodReview.submitRest (commandContext ctx model zone) model.PeriodConfig model.Reviews (ctx.NewId "SUB") period model.Ledger with
         | Error problems -> withProblems ReviewForm (List.distinct problems) model, []
-        | Ok(ledger, review) ->
+        | Ok(ledger, reviews) ->
             let entries = ledger.Audit |> List.skip model.Ledger.Audit.Length
+            let spans = reviews |> List.map (_.Period >> spanText) |> String.concat ", and "
 
             { clear ReviewForm model with
                 Ledger = ledger
                 Store = { model.Store with Audited = ledger.Audit.Length }
-                Announcement =
-                    if model.PeriodConfig.ApprovalRequired then
-                        $"Submitted {Format.longDate period.Start} to {Format.longDate period.Finish} for approval."
-                    else
-                        $"Submitted {Format.longDate period.Start} to {Format.longDate period.Finish}." }
-            |> sendReview ctx (changed model.Ledger ledger) entries review
+                Announcement = if model.PeriodConfig.ApprovalRequired then $"Submitted {spans} for approval." else $"Submitted {spans}." }
+            |> sendReviews ctx (changed model.Ledger ledger) entries reviews
 
-/// Reopens the person's own period on screen (14), with the reason:
-/// withdrawing a submission waiting for approval needs only that they may
-/// submit; reopening a closed period needs that they may reopen time.
-let internal reopenPeriod (ctx: Ctx) (model: Model) =
-    let period = selectedPeriod model
+/// Reopens the person's own period on screen, or the submission of theirs
+/// named (one made for another period length; 14), with the reason:
+/// withdrawing a submission nobody approved needs only that they may submit;
+/// reopening approved time needs that they may reopen time.
+let internal reopenPeriod (ctx: Ctx) (submissionId: string option) (model: Model) =
     let actorId = model.Session.ActorId
 
-    let needed =
-        match PeriodReview.stateOf model.PeriodConfig.ApprovalRequired model.Reviews actorId period with
-        | PeriodReview.AwaitingApproval _ -> Access.SubmitOwnTime
-        | _ -> Access.ReopenTime
+    let period =
+        submissionId
+        |> Option.bind (fun id -> PeriodReview.held model.Reviews actorId |> List.tryFind (fun last -> last.SubmissionId = id))
+        |> Option.map _.Period
+        |> Option.defaultValue (selectedPeriod model)
+
+    let needed = PeriodReview.reopeningNeeds model.Reviews actorId period
 
     match Access.authorize model.Roster model.Session.OrganizationId actorId needed, zoneOrProblem model with
     | Error refusal, _ -> withProblems ReviewForm [ refusal ] model, []
     | _, Error problems -> withProblems ReviewForm problems model, []
+    | Ok(), Ok _ when not (monthsRead model period) -> stillReading period model
     | Ok(), Ok zone ->
-        match PeriodReview.reopen (commandContext ctx model zone) model.PeriodConfig model.Reviews actorId period model.ReopenReason model.Ledger with
+        match PeriodReview.reopenAll (commandContext ctx model zone) model.PeriodConfig model.Reviews actorId period model.ReopenReason model.Ledger with
         | Error problems -> withProblems ReviewForm (List.distinct problems) model, []
-        | Ok(ledger, review) ->
+        | Ok(ledger, reviews) ->
             let entries = ledger.Audit |> List.skip model.Ledger.Audit.Length
 
             { clear ReviewForm model with
                 Ledger = ledger
                 ReopenReason = ""
                 Store = { model.Store with Audited = ledger.Audit.Length }
-                Announcement = $"Reopened {Format.longDate period.Start} to {Format.longDate period.Finish}. Its time can be changed again." }
-            |> sendReview ctx (changed model.Ledger ledger) entries review
+                Announcement = $"Reopened {spanText period}. Its time can be changed again." }
+            |> sendReviews ctx (changed model.Ledger ledger) entries reviews
 
 /// Approves or returns another person's submission (14), over their time
 /// as read for review.
@@ -128,4 +144,4 @@ let internal decideSubmission (ctx: Ctx) (approve: bool) (submissionId: string) 
                         $"Approved {names}'s time, {Format.longDate review.Period.Start} to {Format.longDate review.Period.Finish}."
                     else
                         $"Returned {names}'s time, {Format.longDate review.Period.Start} to {Format.longDate review.Period.Finish}, for correction." }
-            |> sendReview ctx decidedActivities ledger.Audit review
+            |> sendReviews ctx decidedActivities ledger.Audit [ review ]

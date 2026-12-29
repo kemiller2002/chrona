@@ -224,7 +224,12 @@ let private richViews () =
                 Reviewing = [ theirs ]
                 Problems = model.Problems.Add(ReviewForm, [ Chrona.Domain.Diagnostics.SubmittedPeriodRestriction period.Start ]) }
 
-        view (send { state with Model = Some waiting } (locationChanged $"#/periods/{period.Start:``yyyy-MM-dd``}"))
+        // Their own first day, submitted when periods were daily.
+        let part = { submission with ActorId = model.Session.ActorId; SubmissionId = "SUB-2"; Period = { period with Finish = period.Start } }
+        let at = locationChanged $"#/periods/{period.Start:``yyyy-MM-dd``}"
+
+        [ view (send { state with Model = Some waiting } at)
+          view (send { state with Model = Some { waiting with Reviews = [ part ] } } at) ]
 
     // Observations' candidates (WI-0038): one waiting with evidence and a
     // link, one decided, from two sources, a refusal shown where it was
@@ -261,9 +266,14 @@ let private richViews () =
                 Disposition = Chrona.Domain.Observations.Rejected "Not mine"
                 Revision = 2 }
 
+        let alike =
+            { decided with
+                CandidateId = "CAND-jira-obs-3"
+                Disposition = Chrona.Domain.Observations.Duplicate "CAND-jira-obs-2" }
+
         let observed =
             { model with
-                Candidates = [ waiting; decided ]
+                Candidates = [ waiting; decided; alike ]
                 Inbox =
                     { idleInbox with
                         Invalid = [ "github", "broken", [ "the payload is not JSON" ] ]
@@ -272,7 +282,8 @@ let private richViews () =
                 Problems = model.Problems.Add(CandidateForm, [ Chrona.Domain.Diagnostics.MissingField "activityType" ]) }
 
         let opened = { state with Model = Some observed }
-        [ view (send opened (locationChanged "#/candidates?status=all")); view (send opened (locationChanged "#/candidates/CAND-github-obs-1")) ]
+        [ view (send opened (locationChanged "#/candidates?status=all")); view (send opened (locationChanged "#/candidates/CAND-github-obs-1"))
+          view (send opened (locationChanged "#/candidates/CAND-jira-obs-3")) ]
 
     // What Chrona holds for Summa (WI-0089): a batch waiting, a message Summa
     // refused, and feedback that was not applied.
@@ -334,7 +345,7 @@ let private richViews () =
     // Asked whether to discard the held timer.
     let discarding = view (send state (event "discardHeld" None ""))
 
-    [ activity; review; month; today; project; discarding; view restricted; view troubled; view administering; reviewing; publishing ] @ summa @ observing
+    [ activity; review; month; today; project; discarding; view restricted; view troubled; view administering; publishing ] @ reviewing @ summa @ observing
 
 [<Fact>]
 let ``the application page binds only what its engine projects and sends only what it handles`` () =

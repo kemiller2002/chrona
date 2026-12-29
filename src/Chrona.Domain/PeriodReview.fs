@@ -9,6 +9,12 @@
 /// not changed, not added to and not attested: it is reopened first
 /// (`CHRONA.REVIEW.SUBMITTED_PERIOD`).
 ///
+/// A submission holds the days it was made for, whatever the organization's
+/// period length becomes later. No two submissions that hold a person's time
+/// cover the same day: under a new period length, only the days not
+/// submitted yet are submitted, and each submission is reopened as it was
+/// made.
+///
 /// Pure.
 module Chrona.Domain.PeriodReview
 
@@ -78,11 +84,25 @@ let private rank =
     | Rejection -> 1
     | Reopening -> 2
 
-/// The reviews of one person's period, oldest first.
-let ofPeriod (reviews: PeriodReview list) (actorId: string) (period: Period) =
+/// Whether a submission's steps end it: returned or reopened, it holds
+/// nothing any more, whenever the clocks that made its steps say that was.
+let private ended (steps: PeriodReview list) =
+    steps |> List.exists (fun step -> step.Kind = Rejection || step.Kind = Reopening)
+
+/// The steps of one person's period by submission, each in the order steps
+/// are made: the submissions that ended first, then those that hold.
+let private bySubmission (reviews: PeriodReview list) (actorId: string) (period: Period) =
     reviews
     |> List.filter (fun review -> review.ActorId = actorId && review.Period = period)
-    |> List.sortBy (fun review -> review.At, rank review.Kind)
+    |> List.groupBy _.SubmissionId
+    |> List.map (fun (_, steps) -> steps |> List.sortBy (fun step -> rank step.Kind, step.At))
+    |> List.sortBy (fun steps -> not (ended steps), steps.Head.At)
+
+/// The reviews of one person's period, in the order they were made. Devices'
+/// clocks differ, so a step follows the submission it belongs to, and a
+/// submission not ended follows those that were, whatever the instants say.
+let ofPeriod (reviews: PeriodReview list) (actorId: string) (period: Period) =
+    bySubmission reviews actorId period |> List.concat
 
 /// What the reviews make of a person's period.
 let stateOf (approvalRequired: bool) (reviews: PeriodReview list) (actorId: string) (period: Period) =
@@ -102,13 +122,85 @@ let isHeld =
     | Open
     | Returned _ -> false
 
-/// Why changing time on these (person, business date) pairs is refused: one
-/// diagnostic per period held as it is.
-let restrictions (config: PeriodConfig) (reviews: PeriodReview list) (touched: (string * DateOnly) list) =
-    touched
-    |> List.map (fun (actorId, date) -> actorId, containing config date)
+let private overlap (a: Period) (b: Period) = a.Start <= b.Finish && b.Start <= a.Finish
+
+/// The last step of each of a person's periods, by its first day.
+let private lastSteps (reviews: PeriodReview list) (actorId: string) =
+    reviews
+    |> List.filter (fun review -> review.ActorId = actorId)
+    |> List.map _.Period
     |> List.distinct
-    |> List.filter (fun (actorId, period) -> isHeld (stateOf config.ApprovalRequired reviews actorId period))
+    |> List.choose (ofPeriod reviews actorId >> List.tryLast)
+    |> List.sortBy (fun last -> last.Period.Start, last.Period.Finish)
+
+/// The last step of each submission that holds a person's time: made for
+/// whatever period length was in force then.
+let held (reviews: PeriodReview list) (actorId: string) =
+    lastSteps reviews actorId
+    |> List.filter (fun last ->
+        match last.Kind with
+        | Submission
+        | Approval -> true
+        | Rejection
+        | Reopening -> false)
+
+/// The submissions holding a person's time on any day of a period.
+let heldIn (reviews: PeriodReview list) (actorId: string) (period: Period) =
+    held reviews actorId |> List.filter (fun last -> overlap last.Period period)
+
+/// Whether a submission is stored and still holds its period.
+let isLive (reviews: PeriodReview list) (step: PeriodReview) =
+    bySubmission reviews step.ActorId step.Period
+    |> List.exists (fun steps -> steps.Head.SubmissionId = step.SubmissionId && not (ended steps))
+
+/// What reopening a person's period needs them to hold: withdrawing what
+/// they submitted themselves, and nobody approved, only that they may
+/// submit; approved time, that they may reopen time.
+let reopeningNeeds (reviews: PeriodReview list) (actorId: string) (period: Period) =
+    let steps = bySubmission reviews actorId period |> List.filter (ended >> not) |> List.concat
+
+    if steps |> List.forall (fun step -> step.Kind = Submission && step.By = actorId) then
+        Access.SubmitOwnTime
+    else
+        Access.ReopenTime
+
+/// The parts of a period a submission returned for correction covered, not
+/// submitted again since.
+let returnedIn (reviews: PeriodReview list) (actorId: string) (period: Period) =
+    lastSteps reviews actorId
+    |> List.filter (fun last ->
+        last.Kind = Rejection
+        && overlap last.Period period
+        && (let submittedAt (id: string) = reviews |> List.filter (fun step -> step.SubmissionId = id) |> List.map _.At |> List.min
+
+            reviews
+            |> List.forall (fun other ->
+                other.ActorId <> actorId
+                || not (overlap other.Period last.Period)
+                || submittedAt other.SubmissionId <= submittedAt last.SubmissionId)))
+
+/// The days of a period no submission holds, as unbroken runs.
+let unsubmittedDays (reviews: PeriodReview list) (actorId: string) (period: Period) : Period list =
+    heldIn reviews actorId period
+    |> List.fold
+        (fun runs last ->
+            runs
+            |> List.collect (fun run ->
+                if not (overlap run last.Period) then
+                    [ run ]
+                else
+                    [ if run.Start < last.Period.Start then { run with Finish = last.Period.Start.AddDays -1 }
+                      if run.Finish > last.Period.Finish then { run with Start = last.Period.Finish.AddDays 1 } ]))
+        [ period ]
+
+/// Why changing time on these (person, business date) pairs is refused: one
+/// diagnostic per submission that holds them. The configuration in force now
+/// does not matter: what was submitted stays held as it was submitted.
+let restrictions (_: PeriodConfig) (reviews: PeriodReview list) (touched: (string * DateOnly) list) =
+    touched
+    |> List.distinct
+    |> List.collect (fun (actorId, date) -> heldIn reviews actorId { Start = date; Finish = date } |> List.map (fun last -> actorId, last.Period))
+    |> List.distinct
     |> List.map (fun (_, period) -> SubmittedPeriodRestriction period.Start)
 
 /// Where an activity is, and where it was, for `restrictions`: moving time
@@ -153,6 +245,22 @@ let submittable (actorId: string) (period: Period) (activities: Activity list) =
     activities
     |> List.filter (fun a -> a.ActorId = actorId && consumesTime a && contains period a.Occurrence.LocalDate)
 
+/// The time on a submission's days that was not part of it: stored
+/// elsewhere while it was made, by a Chrona that did not check. Nobody
+/// reviews it until the submission is reopened and made again.
+let uncovered (reviews: PeriodReview list) (actorId: string) (period: Period) (activities: Activity list) =
+    let holding = heldIn reviews actorId period
+    let covered = holding |> List.collect _.Covered |> List.map fst |> Set.ofList
+
+    submittable actorId period activities
+    |> List.filter (fun a ->
+        holding |> List.exists (fun last -> contains last.Period a.Occurrence.LocalDate)
+        && (not (covered.Contains a.ActivityId)
+            || (match a.Review with
+                | Submitted
+                | Approved -> false
+                | _ -> true)))
+
 /// The review workflow over the ledger, with the submissions recorded.
 let workflowOf (ledger: Ledger.Ledger) (reviews: PeriodReview list) =
     { Review.start ledger with Submissions = submissions reviews }
@@ -179,8 +287,8 @@ let workflowWithApprovals (ledger: Ledger.Ledger) (reviews: PeriodReview list) =
     { workflowOf ledger reviews with Approvals = approvalsOf reviews }
 
 /// Submits a person's period (14): every activity of theirs in it, at its
-/// exact revision. Refused while the period is held, or when there is
-/// nothing in it to submit.
+/// exact revision. Refused while a submission holds any day of it, or when
+/// there is nothing in it to submit.
 let submit
     (context: Ledger.CommandContext)
     (config: PeriodConfig)
@@ -192,10 +300,10 @@ let submit
     let actorId = context.Performer
     let mine = submittable actorId period (ledger.Activities |> Map.toList |> List.map snd)
 
-    match stateOf config.ApprovalRequired reviews actorId period, mine with
-    | state, _ when isHeld state -> Error [ SubmittedPeriodRestriction period.Start ]
-    | _, [] -> Error [ NoTimeToSubmit period.Start ]
-    | _, items ->
+    match heldIn reviews actorId period, mine with
+    | last :: _, _ -> Error [ SubmittedPeriodRestriction last.Period.Start ]
+    | [], [] -> Error [ NoTimeToSubmit period.Start ]
+    | [], items ->
         Review.submit context submissionId (period.Start, period.Finish) (items |> List.map _.ActivityId) (workflowOf ledger reviews)
         |> Result.map (fun workflow ->
             let submission = workflow.Submissions[submissionId]
@@ -209,6 +317,36 @@ let submit
               At = context.At
               Covered = submission.Covered
               Note = None })
+
+/// Submits what is not submitted yet of a person's period: one submission
+/// where nothing in it was submitted before, otherwise one for each unbroken
+/// run of days left that has time. `submissionId` names the first; the ids
+/// of the others are made from it.
+let submitRest
+    (context: Ledger.CommandContext)
+    (config: PeriodConfig)
+    (reviews: PeriodReview list)
+    (submissionId: string)
+    (period: Period)
+    (ledger: Ledger.Ledger)
+    =
+    let actorId = context.Performer
+    let all = ledger.Activities |> Map.toList |> List.map snd
+    let runs = unsubmittedDays reviews actorId period |> List.filter (fun run -> not (submittable actorId run all).IsEmpty)
+
+    match runs, heldIn reviews actorId period with
+    | [], last :: _ -> Error [ SubmittedPeriodRestriction last.Period.Start ]
+    | [], [] -> Error [ NoTimeToSubmit period.Start ]
+    | _ ->
+        runs
+        |> List.indexed
+        |> List.fold
+            (fun state (index, run) ->
+                state
+                |> Result.bind (fun (ledger, made) ->
+                    let id = if index = 0 then submissionId else $"{submissionId}-{index + 1}"
+                    submit context config reviews id run ledger |> Result.map (fun (next, review) -> next, made @ [ review ])))
+            (Ok(ledger, []))
 
 let private awaiting (config: PeriodConfig) (reviews: PeriodReview list) (submissionId: string) =
     awaitingApproval config.ApprovalRequired reviews
@@ -262,7 +400,10 @@ let reject
                 Note = Some(reason.Trim()) })
 
 /// Reopens a person's held period (14: an explicit legal transition), with
-/// the reason: its submitted or approved time becomes open again.
+/// the reason: its submitted or approved time becomes open again. `period`
+/// is the one submitted, whatever the period length is now. Time another
+/// submission holds too (one made before submissions stopped overlapping)
+/// stays as it is until that one is reopened.
 let reopen
     (context: Ledger.CommandContext)
     (config: PeriodConfig)
@@ -283,17 +424,22 @@ let reopen
     | None -> Error [ IllegalTransition("Open", "reopen") ]
     | Some _ when String.IsNullOrWhiteSpace reason -> Error [ MissingField "reason" ]
     | Some last ->
+        let covered = last.Covered |> List.map fst |> Set.ofList
+        let others = heldIn reviews actorId period |> List.filter (fun other -> other.Period <> period)
+
         let ids =
-            last.Covered
-            |> List.map fst
-            |> List.filter (fun id ->
-                match ledger.Activities.TryFind id with
-                | Some a ->
-                    match a.Review with
+            ledger.Activities
+            |> Map.toList
+            |> List.filter (fun (id, a) ->
+                let date = a.Occurrence.LocalDate
+
+                (covered.Contains id || (a.ActorId = actorId && contains period date))
+                && not (others |> List.exists (fun other -> contains other.Period date))
+                && (match a.Review with
                     | Submitted
                     | Approved -> true
-                    | _ -> false
-                | None -> false)
+                    | _ -> false))
+            |> List.map fst
 
         Review.reopen context (reason.Trim()) ids (Review.start ledger)
         |> Result.map (fun workflow ->
@@ -303,3 +449,31 @@ let reopen
                 By = context.Performer
                 At = context.At
                 Note = Some(reason.Trim()) })
+
+/// Reopens a person's period whole: every submission of it that holds, where
+/// an older Chrona stored the same period submitted twice. Each step is made
+/// an instant after the one before, since its record is named by it.
+let reopenAll
+    (context: Ledger.CommandContext)
+    (config: PeriodConfig)
+    (reviews: PeriodReview list)
+    (actorId: string)
+    (period: Period)
+    (reason: string)
+    (ledger: Ledger.Ledger)
+    =
+    reopen context config reviews actorId period reason ledger
+    |> Result.map (fun (reopened, first) ->
+        let others =
+            bySubmission reviews actorId period
+            |> List.filter (ended >> not)
+            |> List.map List.last
+            |> List.filter (fun last -> last.SubmissionId <> first.SubmissionId)
+            |> List.mapi (fun index last ->
+                { last with
+                    Kind = Reopening
+                    By = first.By
+                    At = first.At.AddTicks(int64 (index + 1))
+                    Note = first.Note })
+
+        reopened, first :: others)

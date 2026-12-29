@@ -139,6 +139,32 @@ for the diagnosis, the evidence, and one unexercised watch item.
   reopens it with a reason; whoever approves sees other members' waiting
   submissions there and approves or returns them. Time in a submitted or
   closed period is held (`CHRONA.REVIEW.SUBMITTED_PERIOD`) until reopened.
+  A submission holds the days it was made for, whatever the period length
+  becomes later: the review records decide, not the configuration. No day is
+  submitted twice. Submitting a period that is partly submitted submits only
+  the days left, one `chrona.review` record for each unbroken run of days
+  with time (ids `<id>`, `<id>-2`, ...). The period page then lists each part
+  and reopens it by itself; reopening frees only that submission's days.
+  Time that reaches GitHub after its period was submitted (from another
+  device, or offline) is not stored: it is kept under More as a change not
+  stored, and can be tried again once the submission is reopened. An outside
+  edit in submitted time is accepted only after reopening. The records'
+  format did not change. Submissions stored overlapping by an older Chrona
+  are read as they are; each is reopened by itself, and a day is open once
+  none holds it. Withdrawing a submission nobody approved needs only the
+  access to submit one's own time; reopening approved time needs the access
+  to reopen time. Nobody reopens another person's time yet, and the messages
+  say so. Steps are ordered by the submission they belong to, not by the
+  devices' clocks. The store refuses a submission that leaves out time stored
+  on its days (`CHRONA.REVIEW.TIME_LEFT_OUT`), and an approval, return or
+  reopening of a submission that is not stored or holds nothing any more: an
+  approver whose page is old is told that the person withdrew it or submitted
+  it again. Where an older Chrona stored such an approval, the new submission
+  can be neither approved nor returned (`CHRONA.REVIEW.STALE_APPROVAL`) until
+  the person withdraws it and submits it again. Time an older Chrona left out
+  of a submission is listed on the period page as "Not in any submission". A
+  period with a month not read shows no totals and is neither submitted nor
+  reopened (`CHRONA.REVIEW.PERIOD_NOT_READ`).
 - Arca 0.4.1 and Praxis 3.11.0 (WI-0073, through `conditor upgrade
   --current`, echelon-current 1.18.0): writes are conditioned on the
   organization's folder (namespace tokens), so other applications' commits
@@ -155,6 +181,13 @@ for the diagnosis, the evidence, and one unexercised watch item.
   receipt with its reasons and stays. Candidates are reviewed at
   `#/candidates` and accepted (classified, under every ledger rule) or
   rejected with a reason; a decided candidate moves to its decision month.
+  A candidate taken for the same work as another ("duplicate") is found under
+  "Decided". Its page asks whether it is separate work; only the person's own
+  choice there makes it so. It then waits like any other candidate, and no
+  time is recorded until it is accepted; time that overlaps is still refused.
+  The candidate it was taken for says how many others were.
+  The choice is a decision in the candidate's history (`Duplicate`, then
+  `Pending` by the person), so the pair is not matched again.
   Work observed across midnight becomes one activity on each day, stored
   together or not at all; the first carries the evidence. Each keeps the
   clock times observed; when midnight cuts a minute, that minute counts on

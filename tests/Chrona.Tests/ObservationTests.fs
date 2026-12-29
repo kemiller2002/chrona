@@ -240,3 +240,49 @@ let ``imports that follow each other within a minute across midnight are all acc
     let part id minutes : Ledger.SplitPart = { ActivityId = id; Minutes = minutes; Classification = None; EvidenceIds = [] }
     let split = Ledger.execute context.Ledger ledger (Ledger.Split("B-2", 1, [ part "S1" 30; part "S2" 1 ])) |> ok
     Assert.Equal(Some(after 0 150, after 30 150), interval split.Activities["S2"])
+
+[<Fact>]
+let ``a person says a duplicate is separate work: it is theirs to decide, remembers what it was taken for, and records no time`` () =
+    let o = observation "OBS-1" (9, 0) 45
+    let inbox = received (received empty o) { o with ObservationId = "OBS-2" }
+    let original, copy = candidate inbox o, candidate inbox { o with ObservationId = "OBS-2" }
+    Assert.Equal(Duplicate original.CandidateId, copy.Disposition)
+    Assert.Equal(None, separatedFrom copy)
+
+    // Only as it was seen, only once, and only a duplicate.
+    Assert.Equal<Diagnostic list>([ RevisionConflict(2, 1) ], separate context copy.CandidateId 2 inbox |> refused)
+    Assert.Equal<Diagnostic list>([ IllegalTransition("Candidate", "separate") ], separate context original.CandidateId 1 inbox |> refused)
+    let separated = separate context copy.CandidateId 1 inbox |> ok
+    let copy = separated.Candidates[copy.CandidateId]
+    Assert.Equal((Pending, 2, [ "chrona"; "ACTOR-1" ]), (copy.Disposition, copy.Revision, copy.Decisions |> List.map _.By))
+    Assert.Equal(Some original.CandidateId, separatedFrom copy)
+    Assert.Equal<Diagnostic list>([ IllegalTransition("Candidate", "separate") ], separate context copy.CandidateId 2 separated |> refused)
+
+    // Received again, it is not judged again.
+    let again = received separated { o with ObservationId = "OBS-2" }
+    Assert.Equal(copy, again.Candidates[copy.CandidateId])
+
+    // Its record is the one candidates always had, and it is open again.
+    let text = CandidateRecord.encode copy |> ok
+    let read = Arca.Record.decode Arca.Record.DefaultMaxBytes text |> ok
+    Assert.Equal(copy, CandidateRecord.ofBody read.Body |> ok)
+    Assert.Equal("records/chrona.candidate/open/CAND-github-OBS-2.json", CandidateRecord.path copy |> ok |> Arca.RelativePath.render)
+
+    // Two at the same clock time still overlap, whoever says they are separate.
+    let decided, ledger = accept context "A1" original.CandidateId 1 (reviewed o) separated Ledger.empty |> ok
+    Assert.Equal<Diagnostic list>([ OverlapsActivity "A1" ], accept context "A2" copy.CandidateId 2 (reviewed o) decided ledger |> refused)
+
+[<Fact>]
+let ``a duplicate that could not be recorded as it is says why once it is separate`` () =
+    let future = { observation "OBS-1" (9, 0) 45 with Timing = ObservedInterval(now, now.AddHours 1.0) }
+    let inbox = received empty future
+    let alike = received inbox { future with ObservationId = "OBS-2" }
+    let id = candidateId "github" "OBS-2"
+
+    match alike.Candidates[id].Disposition with
+    | Duplicate _ -> ()
+    | other -> failwith $"%A{other}"
+
+    match (separate context id 1 alike |> ok).Candidates[id].Disposition with
+    | NeedsAttention(_ :: _) -> ()
+    | other -> failwith $"%A{other}"

@@ -27,6 +27,8 @@ const SPEC = {
   githubOffline: "tests/browser/app-github-offline.spec.js",
   signIn: "tests/browser/app-sign-in.spec.js",
   summa: "tests/browser/app-summa.spec.js",
+  duplicates: "tests/browser/app-duplicates.spec.js",
+  periodLocks: "tests/browser/app-period-locks.spec.js",
   a11y: "tests/browser/app-accessibility.spec.js",
   reliability: "tests/browser/app-reliability.spec.js",
   slice: "tests/browser/kernel-slice.spec.js"
@@ -214,6 +216,8 @@ export const SURFACES = [
         { owner: "engine: submitPeriod", state: "local, a period with records", verify: "conformance" }),
       action("period.reopen", "button", "Reopen this period", "Reopen a held period with a reason", "Without a reason the problem is listed; with one the period is open again",
         { owner: "engine: reopenPeriod", state: "local, a submitted period", verify: "conformance" }),
+      action("period.reopenPart", "button", "Reopen this part (e.g. Reopen Oct 5 – Oct 11)", "Reopen one submission made for another period length, with a reason", "Without a reason the problem is listed; with one that submission's days are open again",
+        { owner: "engine: reopenPeriod", state: "GitHub, a week submitted before periods became monthly", pattern: /^Reopen (?!this period)/, verify: existing(SPEC.periodLocks, "a submitted week stays held once periods are monthly, until that week is reopened") }),
       action("period.approve", "button", "Approve", "Approve a member's submitted period", "The submission is approved and leaves the list",
         { owner: "engine: approveSubmission", state: "GitHub, administrator with a submission", verify: existing(SPEC.github, "a member submits their period, the administrator approves it, and the member's period is closed") }),
       action("period.return", "button", "Return for correction", "Return a submission with a note", "The submission is returned to its member",
@@ -251,6 +255,8 @@ export const SURFACES = [
         { owner: "route table", state: "GitHub, a candidate", verify: existing(SPEC.github, "an observation a producer files becomes a candidate, and accepting it makes it the person's time") }),
       action("candidate.all", "link", "← All candidates", "Return to the list", "Address becomes #/candidates", { owner: "route table", state: "GitHub, a candidate open", verify: null }),
       action("candidate.link", "link", "Candidate's source link", "Open the observation at its source", "A valid external address (not followed)", { owner: "external", state: "GitHub, a candidate open", verify: null }),
+      action("candidate.separate", "button", "This is separate work", "Say the candidate is not the same work as the other", "The candidate waits for a decision like any other; no time is recorded yet",
+        { owner: "engine: separateWork", state: "GitHub, a candidate taken for a duplicate", verify: existing(SPEC.duplicates, "work taken for a duplicate is said to be separate, accepted, and not asked about again") }),
       action("candidate.accept", "button", "Accept", "Make the candidate the person's time", "The candidate is decided and its time is recorded",
         { owner: "engine: acceptCandidate", state: "GitHub, a candidate open", verify: existing(SPEC.github, "an observation a producer files becomes a candidate, and accepting it makes it the person's time") }),
       action("candidate.reject", "button", "Reject", "Reject the candidate with a reason", "The candidate is decided as rejected", { owner: "engine: rejectCandidate", state: "GitHub, a candidate open", verify: null })

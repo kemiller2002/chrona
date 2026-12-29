@@ -37,8 +37,7 @@ let undecidedAgain (page: Page) (state: Opened) =
         // The months they touch are read first, where GitHub can be reached.
         let unread =
             kept
-            |> List.collect _.Activities
-            |> List.map _.Occurrence.LocalDate
+            |> List.collect (changeOf >> datesOf)
             |> List.filter (fun date -> not (state.Months.Contains(monthOf date)))
 
         let! state =

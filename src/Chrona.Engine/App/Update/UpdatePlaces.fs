@@ -62,6 +62,23 @@ let normalize (model: Model) (place: Places.Place) =
     | Places.Period on -> Places.Period (Periods.containing model.PeriodConfig on).Start
     | other -> other
 
+/// A timesheet period's months, and those of the submissions that reach into
+/// it, made for another period length: each is reopened whole.
+let private periodMonths (model: Model) (on: DateOnly) =
+    let period = Periods.containing model.PeriodConfig on
+
+    period :: (PeriodReview.heldIn model.Reviews model.Session.ActorId period |> List.map _.Period)
+    |> List.collect (fun span -> [ span.Start; span.Finish ])
+    |> List.map (fun date -> date.Year, date.Month)
+    |> List.distinct
+
+/// Whether every month of a period was read: always, where nothing is kept
+/// anywhere but in this page.
+let internal monthsRead (model: Model) (period: Periods.Period) =
+    match model.Store.Kind with
+    | InMemory -> true
+    | Durable _ -> [ period.Start; period.Finish ] |> List.forall (fun date -> List.contains (date.Year, date.Month) model.Store.Months)
+
 /// The months a place shows stored time from. An activity named without its
 /// day is looked for in every month that holds the person's time.
 let internal monthsNeeded (model: Model) =
@@ -79,7 +96,8 @@ let internal monthsNeeded (model: Model) =
     | Places.Day(on, _)
     | Places.Review on -> [ monthOf on ]
     | Places.Week(on, _) -> let week = weekOf model on in between week.Start week.Finish
-    | Places.Period on -> let period = Periods.containing model.PeriodConfig on in between period.Start period.Finish
+    | Places.ThisPeriod -> periodMonths model (Model.today model)
+    | Places.Period on -> periodMonths model on
     | Places.Month(year, month) -> [ year, month ]
     // A report reads every month of its range from the stored records
     // (WI-0039), not just the months already open.

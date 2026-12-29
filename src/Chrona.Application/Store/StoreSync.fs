@@ -286,9 +286,7 @@ and drain (page: Page) () : Async<Update.Msg list> =
                                     (OfflineQueue.abandon entry.Sequence "its records cannot be read back" state.Queue)
                                     (fun _ -> [ answer (Failed "A queued change could not be read back and was set aside.") ])
                         | Ok changed ->
-                            let dates = changed.Activities |> List.map (fun a -> a.Occurrence.LocalDate)
-
-                            match! refresh page state dates with
+                            match! refresh page state (datesOf changed) with
                             | Error _ -> return offline state
                             | Ok fresh ->
                                 let freshToken =

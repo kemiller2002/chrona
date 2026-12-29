@@ -248,7 +248,7 @@ let eventNames =
       "periodSubmissionExpected"; "periodApprovalRequired"; "savePeriodSettings"; "submitPeriod"; "reopenReason"; "reopenPeriod"
       "reviewNote"; "approveSubmission"; "rejectSubmission"
       "candidateActivityType"; "candidateProject"; "candidateDescription"; "candidatePurpose"; "candidateReason"
-      "acceptCandidate"; "rejectCandidate"; "readInboxes"
+      "acceptCandidate"; "rejectCandidate"; "separateWork"; "readInboxes"
       "reportFrom"; "reportTo"; "reportProject"; "reportActivityType"; "reportTag"; "reportMethod"; "reportBillability"; "reportText"
       "reportIncludeRemoved"; "reportPeople"; "reportPerson"; "reportOrganizations"; "reportGrouping"; "reportFormat"; "copyExport"; "printReport"; "reportMonth"; "goReports"
       "publishApproved"; "withdrawPublication"; "copyBatch"; "handedOver"; "handedOverCancel"; "handedOverConfirmed"; "summaFeedback"; "applyFeedback"

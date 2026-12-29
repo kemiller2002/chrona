@@ -338,3 +338,51 @@ let ``an outside edit changed again after it was reviewed is not accepted on the
     reader.Open()
     Assert.Equal<string list>([ id ], reader.Model.Store.Held |> List.map _.ActivityId)
     Assert.Equal("Second outside edit", reader.Model.Store.Held.Head.Classification.Description)
+
+[<Fact>]
+let ``an outside edit in a period submitted since is accepted only once that is reopened`` () =
+    let github, second, id, _, _ = editedOutside (described "Edited on github.com")
+    record second "15:00" "15:05" "Other work"
+    second.Ui("submitPeriod", "")
+    let commits = github.State.History.Length
+    second.Ui("acceptOutsideEdit", id, "")
+    Assert.Equal<string list>([ "CHRONA.REVIEW.SUBMITTED_PERIOD" ], second.Model.Problems[OutsideEditForm] |> List.map code)
+    Assert.Equal(commits, github.State.History.Length)
+
+    second.Ui("reopenReason", "To accept it")
+    second.Ui("reopenPeriod", "")
+    second.Ui("acceptOutsideEdit", id, "")
+    Assert.Empty(second.Model.Store.Held)
+
+[<Fact>]
+let ``an outside edit does not move time out of the submission that covers it`` () =
+    // Edited on github.com after it was submitted: it is on another week's day now.
+    let github, id =
+        let github = InMemoryStore()
+        let device = Device(github, RepositoryVisibility.Private, "production")
+        device.Open()
+        record device "09:00" "10:00" "Pairing"
+        device.Ui("submitPeriod", "")
+        let id, activity = device.Model.Ledger.Activities |> Map.toList |> List.head
+        let start = activity.CreatedAt.AddDays -8.0
+        let zone = Time.tryZone "America/New_York" |> Result.defaultWith (fun e -> failwith $"%A{e}")
+
+        let moved =
+            { activity with
+                Timing = Activity.Interval(start.AddHours -3.0, start.AddHours -2.0)
+                Occurrence = Time.occurrence zone (start.AddHours -3.0)
+                Review = Activity.Unsubmitted
+                Revision = 2 }
+
+        let render (a: Activity.Activity) = ActivityRecord.path a |> Result.map RelativePath.render |> Result.defaultWith (fun e -> failwith $"%A{e}")
+        let folder = (folderOf (configuration "production")).Location
+        github.WriteExternally(folder, orgPath (render activity), None)
+        github.WriteExternally(folder, orgPath (render moved), Some(ActivityRecord.encode moved |> Result.defaultWith (fun e -> failwith $"%A{e}")))
+        github, id
+
+    let device = Device(github, RepositoryVisibility.Private, "production")
+    device.Open()
+    device.Send(LocationMoved "#/day/2026-09-30")
+    Assert.Equal<string list>([ id ], device.Model.Store.Held |> List.map _.ActivityId)
+    device.Ui("acceptOutsideEdit", id, "")
+    Assert.Equal<string list>([ "CHRONA.REVIEW.SUBMITTED_PERIOD" ], device.Model.Problems[OutsideEditForm] |> List.map code)

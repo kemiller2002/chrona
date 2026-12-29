@@ -182,6 +182,11 @@ let internal storeOpened (contents: StoreContents) (model: Model) =
         Reviewing = contents.Reviewing
         Candidates = contents.Candidates
         Publications = contents.Publications
+        // What was not read yet may be now.
+        Problems =
+            match model.Problems.TryFind ReviewForm with
+            | Some problems when problems |> List.forall (function PeriodNotRead _ -> true | _ -> false) -> model.Problems.Remove ReviewForm
+            | _ -> model.Problems
         // Said once, when they first open, with what recovering the timer
         // found; reading a further month is quiet.
         Announcement =

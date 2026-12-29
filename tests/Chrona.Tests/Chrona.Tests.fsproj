@@ -55,7 +55,11 @@
     <Compile Include="StoreTabTests.fs" />
     <Compile Include="StoreReadCacheTests.fs" />
     <Compile Include="StorePeriodTests.fs" />
+    <Compile Include="StorePeriodLockTests.fs" />
+    <Compile Include="StoreReviewGuardTests.fs" />
+    <Compile Include="StoreApprovalTests.fs" />
     <Compile Include="StoreInboxTests.fs" />
+    <Compile Include="StoreSeparateWorkTests.fs" />
     <Compile Include="StoreAccountTests.fs" />
     <Compile Include="StoreReportTests.fs" />
     <Compile Include="StoreRefreshTests.fs" />

@@ -23,11 +23,17 @@ open Chrona.Engine.App.UpdateMembers
 
 /// What sending a request again needs the person to hold now (3): the
 /// roster may have changed since it was first sent.
-let internal requestNeeds (request: StoreRequest) =
+let internal requestNeeds (reviews: PeriodReview.PeriodReview list) (request: StoreRequest) =
     [ for activity in request.Activities do
           if activity.Revision = 1 then Access.RecordOwnTime else Access.AmendOwnTime
       if not request.Attestations.IsEmpty then
           Access.AttestOwnDay
+      for review in request.Reviews do
+          match review.Kind with
+          | PeriodReview.Submission -> Access.SubmitOwnTime
+          | PeriodReview.Approval -> Access.ApproveTime
+          | PeriodReview.Rejection -> Access.RejectTime
+          | PeriodReview.Reopening -> PeriodReview.reopeningNeeds reviews review.ActorId review.Period
       for item in request.References do
           match item.Kind with
           | Reference.ActivityType -> Access.ManageActivityTypes
@@ -55,6 +61,11 @@ let internal applyRequest (request: StoreRequest) (model: Model) =
         References =
             { model.References with
                 Items = request.References |> List.fold (fun items item -> Map.add (item.Kind, item.Id) item items) model.References.Items }
+        Reviews = model.Reviews @ (request.Reviews |> List.filter (fun review -> not (List.contains review model.Reviews)))
+        Candidates =
+            model.Candidates
+            |> List.map (fun candidate ->
+                request.Candidates |> List.tryFind (fun decided -> decided.CandidateId = candidate.CandidateId) |> Option.defaultValue candidate)
         Attestations = model.Attestations @ (request.Attestations |> List.filter (fun a -> not (List.contains a model.Attestations)))
         Store =
             { model.Store with
@@ -83,7 +94,7 @@ let internal keepStored (caseId: string) (model: Model) =
 /// Refused where the person may not make it now (3).
 let private sendAgain (ctx: Ctx) (request: StoreRequest) (model: Model) =
     let refusals =
-        requestNeeds request
+        requestNeeds model.Reviews request
         |> List.choose (fun capability ->
             match Access.authorize model.Roster model.Session.OrganizationId model.Session.ActorId capability with
             | Ok() -> None
@@ -109,10 +120,13 @@ let retriable (divergences: Reconcile.Divergence list) =
     match divergences with
     | [ Reconcile.KeptChanging ]
     | [ Reconcile.StoreRefused _ ] -> true
-    | _ -> false
+    // Refused only because its time was submitted: once that is reopened.
+    | _ :: _ -> divergences |> List.forall (function Reconcile.TimeSubmitted _ -> true | _ -> false)
+    | [] -> false
 
 /// Sends a change again that was refused only because the repository kept
-/// moving, or for a reason that may be gone by now (no access, for example):
+/// moving, or for a reason that may be gone by now (no access, for example,
+/// or time submitted and reopened since):
 /// the store decides it again on what is stored then.
 let internal retryChange (ctx: Ctx) (caseId: string) (model: Model) =
     match findCase caseId model with
@@ -224,7 +238,21 @@ let internal acceptOutsideEdit (ctx: Ctx) (activityId: string) (model: Model) =
     | Some held, Ok zone ->
         let trusted = model.Ledger.Activities |> Map.toList |> List.map snd
 
-        match Persistence.acceptance (commandContext ctx model zone) model.Roster trusted held with
+        let accepted =
+            Persistence.acceptance (commandContext ctx model zone) model.Roster trusted held
+            |> Result.bind (fun accepted ->
+                // Time submitted is not changed from outside either, nor
+                // moved out of the submission that covers it.
+                let covering =
+                    PeriodReview.held model.Reviews accepted.ActorId
+                    |> List.filter (fun last -> last.Covered |> List.exists (fun (id, _) -> id = accepted.ActivityId))
+                    |> List.map (fun last -> SubmittedPeriodRestriction last.Period.Start)
+
+                match PeriodReview.restrictions model.PeriodConfig model.Reviews (PeriodReview.touchedBy Map.empty [ accepted ]) @ covering |> List.distinct with
+                | [] -> Ok accepted
+                | restricted -> Error restricted)
+
+        match accepted with
         | Error problems -> withProblems OutsideEditForm problems model, []
         | Ok accepted ->
             // Accepting is audited like any change to a record (25).

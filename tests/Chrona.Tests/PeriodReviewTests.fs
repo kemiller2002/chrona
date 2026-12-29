@@ -198,3 +198,106 @@ let ``a review step fits what is stored when only the review state differs and t
     match Reconcile.decide snapshot { StoredChanges.nothing with Activities = [ { a with Review = Approved } ] } with
     | Error [ Reconcile.ActivityChanged _ ] -> ()
     | other -> failwith $"%A{other}"
+
+// ---- Submissions made for another period length ------------------------------------------
+
+let private span (a: int) (b: int) : Period = { Start = DateOnly(2026, 10, a); Finish = DateOnly(2026, 10, b) }
+
+let private submission id (period: Period) covered : PeriodReview =
+    { Kind = Submission
+      ActorId = "ACTOR-1"
+      Period = period
+      SubmissionId = id
+      By = "ACTOR-1"
+      At = at 12 10
+      Covered = covered |> List.map (fun id -> id, 1)
+      Note = None }
+
+[<Fact>]
+let ``the days left of a period are those no submission of that person holds`` () =
+    let month = span 1 31
+    let week = submission "S1" (span 5 11) []
+    let days reviews = unsubmittedDays reviews "ACTOR-1" month
+    Assert.Equal<Period list>([ month ], days [])
+    Assert.Equal<Period list>([ month ], days [ { week with ActorId = "ACTOR-2" } ])
+    Assert.Equal<Period list>([ span 1 4; span 12 31 ], days [ week ])
+    Assert.Equal<Period list>([ month ], days [ week; { week with Kind = Reopening; At = at 12 11 } ])
+    Assert.Equal<Period list>([ month ], days [ week; { week with Kind = Rejection; At = at 12 11 } ])
+    Assert.Equal<Period list>([ span 1 4; span 12 14; span 20 31 ], days [ week; submission "S2" (span 15 19) []; submission "S3" (span 8 11) [] ])
+    // One that reaches in from before, and one that covers it all.
+    Assert.Equal<Period list>([ span 5 31 ], days [ submission "S1" { month with Start = DateOnly(2026, 9, 28); Finish = DateOnly(2026, 10, 4) } [] ])
+    Assert.Empty(days [ submission "S1" { month with Start = DateOnly(2026, 9, 28); Finish = DateOnly(2026, 11, 1) } [] ])
+
+[<Fact>]
+let ``only the days left with time are submitted, one submission for each run, and never a day twice`` () =
+    let config = config false
+    let start = ledger [ activity "A1" 2; activity "A2" 6; activity "A3" 20 ]
+    let context = context "ACTOR-1" 30
+
+    // Nothing submitted before: exactly the one submission there always was.
+    let whole, one = submit context config [] "SUB-1" (span 1 31) start |> ok
+    Assert.Equal(Ok(whole, [ one ]), submitRest context config [] "SUB-1" (span 1 31) start)
+
+    let held, week = submit context config [] "SUB-1" (span 5 11) start |> ok
+    Assert.Equal<Diagnostic list>([ SubmittedPeriodRestriction(DateOnly(2026, 10, 5)) ], (match submit context config [ week ] "SUB-2" (span 1 31) held with Error e -> e | Ok _ -> []))
+    let all, rest = submitRest context config [ week ] "SUB-2" (span 1 31) held |> ok
+    Assert.Equal<(string * Period * Review.Covered) list>([ "SUB-2", span 1 4, [ "A1", 1 ]; "SUB-2-2", span 12 31, [ "A3", 1 ] ], rest |> List.map (fun r -> r.SubmissionId, r.Period, r.Covered))
+    Assert.All(all.Activities |> Map.toList, fun (_, a) -> Assert.Equal(Submitted, a.Review))
+
+    // Nothing left with time.
+    Assert.Equal<Diagnostic list>([ SubmittedPeriodRestriction(DateOnly(2026, 10, 1)) ], (match submitRest context config (week :: rest) "SUB-3" (span 1 31) all with Error e -> e | Ok _ -> []))
+    Assert.Equal<Diagnostic list>([ NoTimeToSubmit(DateOnly(2026, 10, 1)) ], (match submitRest context config [] "SUB-3" (span 1 31) (ledger []) with Error e -> e | Ok _ -> []))
+
+[<Fact>]
+let ``submissions stored overlapping before they could not be are each reopened, and a day is open only once neither holds it`` () =
+    let config = config false
+    let submitted id d = { activity id d with Review = Submitted }
+    let start = ledger [ submitted "A1" 2; submitted "A2" 6 ]
+    let week, month = submission "S1" (span 5 11) [ "A2" ], submission "S2" (span 1 31) [ "A1"; "A2" ]
+    let day (d: int) reviews = restrictions config reviews [ "ACTOR-1", DateOnly(2026, 10, d) ] |> List.length
+    let states (l: Ledger) = l.Activities |> Map.toList |> List.map (fun (_, a) -> a.Review)
+
+    let first, reopening = reopen (context "ACTOR-1" 30) config [ week; month ] "ACTOR-1" month.Period "Late" start |> ok
+    let reviews = [ week; month; reopening ]
+    Assert.Equal<ReviewState list>([ Reopened; Submitted ], states first)
+    Assert.Equal((0, 1), (day 2 reviews, day 6 reviews))
+
+    let second, last = reopen (context "ACTOR-1" 30) config reviews "ACTOR-1" week.Period "Late" first |> ok
+    Assert.Equal<ReviewState list>([ Reopened; Reopened ], states second)
+    Assert.Equal(0, day 6 (reviews @ [ last ]))
+
+[<Fact>]
+let ``a period's steps follow their submission, whatever the clocks that made them say`` () =
+    let week = span 5 11
+    let first = { submission "S1" week [ "A1" ] with At = at 12 14 }
+    let step kind (of': PeriodReview) hour = { of' with Kind = kind; At = at 12 hour; Note = Some "Late" }
+    let last reviews = stateOf true reviews "ACTOR-1" week
+
+    // Submitted on a device whose clock is ahead of the one that reopened it.
+    Assert.Equal(Open, last [ first; step Reopening first 10 ])
+    Assert.Equal(Closed(step Approval first 10), last [ first; step Approval first 10 ])
+    Assert.Empty(held [ first; step Reopening first 10 ] "ACTOR-1")
+
+    // Submitted offline before another was made, reopened and stored.
+    let offline = { submission "S2" week [ "A1" ] with At = at 12 9 }
+    let reviews = [ first; step Reopening first 15; offline ]
+    Assert.Equal(AwaitingApproval offline, last reviews)
+    Assert.Equal<PeriodReview list>([ offline ], awaitingApproval true reviews)
+    Assert.Equal<Period list>([], unsubmittedDays reviews "ACTOR-1" week)
+
+    // Returned, then submitted again and reopened: open, not returned.
+    let second = { submission "S3" week [ "A1" ] with At = at 12 16 }
+    Assert.Equal(Open, last [ first; step Rejection first 15; second; step Reopening second 17 ])
+    Assert.Equal(Returned(step Rejection second 17), last [ first; step Reopening first 15; second; step Rejection second 17 ])
+
+[<Fact>]
+let ``a week an older Chrona stored submitted twice is open once reopened`` () =
+    let week = span 5 11
+    let one, two = submission "S1" week [ "A1" ], { submission "S2" week [ "A1" ] with At = at 12 11 }
+    let ledger = ledger [ { activity "A1" 6 with Review = Submitted } ]
+    let after, reopened = reopenAll (context "ACTOR-1" 13) (config false) [ one; two ] "ACTOR-1" week "Late" ledger |> ok
+    Assert.Equal<string list>([ "S2"; "S1" ], reopened |> List.map _.SubmissionId)
+    Assert.Equal(2, reopened |> List.map ReviewRecord.idOf |> List.distinct |> List.length)
+    Assert.Empty(held ([ one; two ] @ reopened) "ACTOR-1")
+    Assert.Equal(Reopened, after.Activities["A1"].Review)
+    Assert.Equal(1, after.Audit.Length)

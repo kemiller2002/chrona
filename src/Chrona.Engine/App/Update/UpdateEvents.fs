@@ -70,6 +70,7 @@ let requirement (name: string) (key: string option) : (Access.Capability * Form)
     | "approveSubmission" -> Some(Access.ApproveTime, ReviewForm)
     | "rejectSubmission" -> Some(Access.RejectTime, ReviewForm)
     | "acceptCandidate"
+    | "separateWork"
     | "rejectCandidate" -> Some(Access.RecordOwnTime, CandidateForm)
     | "copyExport"
     | "printReport" -> Some(Access.ExportTime, ExportForm)
@@ -283,11 +284,12 @@ let internal onEvent (ctx: Ctx) (name: string) (key: string option) (value: stri
     | "candidateReason" -> { model with CandidateReason = value }, []
     | "acceptCandidate" -> acceptCandidate ctx model
     | "rejectCandidate" -> rejectCandidate ctx model
+    | "separateWork" -> separateWork ctx model
     | "readInboxes" ->
         match model.Store.Kind with
         | Durable _ -> { model with Inbox = { model.Inbox with Running = true } }, [ ReadInboxes ]
         | InMemory -> model, []
-    | "reopenPeriod" -> reopenPeriod ctx model
+    | "reopenPeriod" -> reopenPeriod ctx key model
     | name when isSummaEvent name -> onSumma name key value model
     | "reviewNote" -> { model with ReviewNotes = model.ReviewNotes.Add(defaultArg key "", value) }, []
     | "approveSubmission" -> decideSubmission ctx true (defaultArg key "") model

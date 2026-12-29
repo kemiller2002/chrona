@@ -1216,23 +1216,50 @@
           </section>
           <!-- WI-0036: submitting, reopening and approving periods (14). -->
           <section class="forma-surface chrona-card" aria-labelledby="period-review-title" id="period-review">
-            <h2 class="chrona-section-title" id="period-review-title">Your timesheet</h2>
+            <h2 class="chrona-section-title" id="period-review-title" tabindex="-1">Your timesheet</h2>
             <p class="chrona-intro" role="status" id="period-review-state" data-text="periodReviewState"></p>
             <template data-if="canSubmitPeriod">
               <div class="chrona-form-actions">
-                <button type="button" class="chrona-action chrona-action--primary" id="submit-period" data-event="submitPeriod">Submit this period</button>
+                <button type="button" class="chrona-action chrona-action--primary" id="submit-period" data-event="submitPeriod" data-text="submitPeriodLabel"></button>
               </div>
             </template>
-            <template data-if="periodHeld">
+            <template data-if="hasUncoveredTime">
+              <div id="uncovered-time">
+                <h3 class="chrona-section-title" id="uncovered-title">Not in any submission</h3>
+                <p class="chrona-intro" data-text="uncoveredHelp"></p>
+                <ul class="chrona-days" aria-labelledby="uncovered-title">
+                  <template data-each="uncoveredTime" data-key="id">
+                    <li class="chrona-days__item"><span data-text="title"></span><strong data-text="total"></strong></li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+            <template data-if="canReopenPeriod">
               <div>
                 <div class="forma-field">
                   <label class="forma-field__label" for="reopen-reason">Why reopen it <span aria-hidden="true">*</span></label>
                   <input class="forma-input" id="reopen-reason" type="text" aria-required="true" data-event="reopenReason" data-on="input" data-bind-value="reopenReason" />
                 </div>
-                <div class="chrona-form-actions">
-                  <button type="button" class="chrona-action chrona-action--secondary" id="reopen-period" data-event="reopenPeriod">Reopen this period</button>
-                </div>
+                <template data-if="periodHeldWhole">
+                  <div class="chrona-form-actions">
+                    <button type="button" class="chrona-action chrona-action--secondary" id="reopen-period" data-event="reopenPeriod">Reopen this period</button>
+                  </div>
+                </template>
               </div>
+            </template>
+            <!-- Submitted for another period length, or in parts: each is reopened as it was submitted. -->
+            <template data-if="hasPeriodParts">
+              <ul class="chrona-conflicts" role="list" id="period-submissions" aria-label="Submitted in parts">
+                <template data-each="periodSubmissions" data-key="id">
+                  <li class="chrona-conflicts__item">
+                    <p><strong data-text="span"></strong></p>
+                    <p data-text="state"></p>
+                    <div class="chrona-conflicts__actions">
+                      <button type="button" class="chrona-action chrona-action--secondary" data-event="reopenPeriod" data-bind-hidden="notHeld" data-text="reopenLabel"></button>
+                    </div>
+                  </li>
+                </template>
+              </ul>
             </template>
             <template data-if="hasReviewProblems">
               <ul class="chrona-problems" role="alert" id="review-problems"><template data-each="reviewProblems" data-key="id"><li data-bind-data-code="code" data-text="text"></li></template></ul>
@@ -1396,9 +1423,23 @@
               </div>
             </template>
           </section>
+          <!-- Taken for the same work as another: only the person says it is not. -->
+          <template data-if="candidateTakenForSame">
+            <section class="forma-surface chrona-card" aria-labelledby="candidate-same-title" id="candidate-same">
+              <h2 class="chrona-section-title" id="candidate-same-title">Is this separate work?</h2>
+              <p>Chrona took this for the same work as <a class="chrona-link" data-bind-href="candidateSameAsHref" data-text="candidateSameAs"></a>, so its time is not counted. The source, person, project and time are the same.</p>
+              <p class="chrona-intro" id="candidate-same-help">If you did both, say so. You can then accept this one too, and Chrona will not ask about these two again.</p>
+              <div class="chrona-form-actions">
+                <button type="button" class="chrona-action chrona-action--secondary" id="separate-work" aria-describedby="candidate-same-help" data-event="separateWork">This is separate work</button>
+              </div>
+              <template data-if="hasSameProblems">
+                <ul class="chrona-problems" role="alert" id="separate-problems"><template data-each="candidateProblems" data-key="id"><li data-bind-data-code="code" data-text="text"></li></template></ul>
+              </template>
+            </section>
+          </template>
           <template data-if="candidateDecidable">
             <section class="forma-surface chrona-card" aria-labelledby="candidate-decide-title" id="candidate-decide">
-              <h2 class="chrona-section-title" id="candidate-decide-title">Accept it as your time</h2>
+              <h2 class="chrona-section-title" id="candidate-decide-title" tabindex="-1">Accept it as your time</h2>
               <div class="chrona-form-grid">
                 <label class="forma-select-field">
                   <span class="forma-field__label">Activity type <span aria-hidden="true">*</span></span>

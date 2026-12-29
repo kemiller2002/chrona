@@ -65,6 +65,16 @@ let capabilityText =
     | "PublishBillableTime" -> "publish billable time"
     | other -> other
 
+/// Said where a person may not reopen what they submitted. Nobody reopens
+/// another person's time yet, so it does not send them to anyone who could.
+let internal cannotReopen (model: Model) (held: PeriodReview.PeriodReview) =
+    let returned =
+        match PeriodReview.stateOf model.PeriodConfig.ApprovalRequired model.Reviews held.ActorId held.Period with
+        | PeriodReview.AwaitingApproval _ -> " Whoever approves your time can return it to you."
+        | _ -> ""
+
+    $"You do not have access to reopen it.{returned} Nobody else can reopen it for you yet; whoever manages people here can give you that access."
+
 let describe (model: Model) (diagnostic: Diagnostic) =
     match diagnostic with
     | MissingField field -> $"Add {fieldName field}."
@@ -105,6 +115,17 @@ let describe (model: Model) (diagnostic: Diagnostic) =
     | EvidenceAssignmentInvalid -> "Each piece of evidence can support one part at most."
     | IncompatibleMergeSources reason -> $"These cannot be merged: {reason}."
     | PublicationStateConflict reason -> $"These cannot be merged: {reason}."
+    | SubmittedPeriodRestriction start ->
+        let next =
+            PeriodReview.held model.Reviews model.Session.ActorId
+            |> List.tryFind (fun held -> held.Period.Start = start && not (UpdatePeriods.mayReopen model held))
+            |> Option.map (cannotReopen model)
+            |> Option.defaultValue "Reopen that submission on its timesheet period first."
+
+        $"This time is already submitted, in the period that starts {Format.longDate start}. {next}"
+    | StaleApproval _ ->
+        "Time in this submission is no longer as it was submitted, so it can be neither approved nor returned. Ask the person to withdraw it, with Reopen on their timesheet period, and to submit it again."
+    | PeriodNotRead _ -> "Some of that time has not been read yet. Try again in a moment. If you are offline, it can be read once you are online."
     | IllegalTransition(from, command) -> $"A record that is {from.ToLowerInvariant()} cannot be changed that way ({command})."
     | OrganizationMismatch
     | ActorMismatch -> "These belong to different people or organizations."
@@ -130,4 +151,7 @@ let describe (model: Model) (diagnostic: Diagnostic) =
 let internal problemItems (model: Model) (form: Form) =
     model.Problems.TryFind form
     |> Option.defaultValue []
-    |> List.mapi (fun index d -> [ t "id" $"{index}"; t "code" (code d); t "text" (describe model d) ])
+    |> List.map (fun d -> d, describe model d)
+    // One notice for several entries it says the same of.
+    |> List.distinctBy (fun (d, text) -> code d, text)
+    |> List.mapi (fun index (d, text) -> [ t "id" $"{index}"; t "code" (code d); t "text" text ])

@@ -2171,10 +2171,10 @@
       "description": null,
       "tags": [],
       "priority": "medium",
-      "status": "ready",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-12-29T06:37:47Z",
-      "updatedAt": "2026-12-29T06:37:48Z",
+      "updatedAt": "2026-12-29T06:37:53Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",

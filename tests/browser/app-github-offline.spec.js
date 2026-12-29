@@ -41,7 +41,7 @@ test("with two tabs open, only the tab holding the unsent changes keeps them, in
   await record(first, "09:00", "10:00", "Pairing");
   await record(second, "11:00", "12:00", "Review");
   await expect(headline(first)).toHaveText("Offline: 1 change waits to be sent");
-  await expect(headline(second)).toHaveText("Offline: 1 change waits to be sent");
+  await expect(headline(second)).toHaveText("Offline: 1 change is in this page only");
   // Only the holder's change is kept in the browser, and in IndexedDB.
   const queued = await inIndexedDb(first);
   expect(queued).toHaveLength(1);
@@ -80,7 +80,7 @@ test("\"use this tab instead\" takes the unsent changes over at once; the other 
 
   // The first tab goes on, its new change in its page only.
   await record(first, "13:00", "14:00", "Planning");
-  await expect(headline(first)).toHaveText("Offline: 1 change waits to be sent");
+  await expect(headline(first)).toHaveText("Offline: 1 change is in this page only");
   expect(await inIndexedDb(second)).toHaveLength(2);
 
   await online(context, github, true);

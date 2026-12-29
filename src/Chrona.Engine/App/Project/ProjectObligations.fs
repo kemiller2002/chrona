@@ -180,7 +180,7 @@ let internal obligations (model: Model) =
           yield
               "unsent",
               plural model.Store.Pending.Length "change has" "changes have" + " not reached GitHub yet",
-              unsentDetail model.Store.Sync,
+              snd (waitingLines model.Store),
               "goMore"
 
       // A running or paused timer that overlaps recorded time (10.5).

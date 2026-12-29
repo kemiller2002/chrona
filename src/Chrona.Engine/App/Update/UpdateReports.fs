@@ -167,6 +167,60 @@ let reportActivities (model: Model) =
 let reportPolicies (model: Model) =
     (reportFilter model).OrganizationIds |> List.map Billing.legacyDefault
 
+/// What the totals of the months chosen leave out, in words: stored records
+/// that cannot be read, and those changed outside Chrona that wait to be
+/// accepted. None when they leave out nothing.
+let private missingText (model: Model) (missing: MissingTime list) (held: Activity list) (chosen: string * (int * int) -> bool) =
+    let place (actorId: string, (year, month)) =
+        let name = Format.monthName year month
+
+        if actorId = model.Session.ActorId then
+            name
+        else
+            let person = model.Roster.Members.TryFind actorId |> Option.map _.Principal.DisplayName |> Option.defaultValue actorId
+            $"{name} ({person})"
+
+    let unread =
+        missing
+        |> List.filter (fun found -> chosen (found.ActorId, found.Month))
+        |> List.map (fun found ->
+            let where = place (found.ActorId, found.Month)
+
+            match found.Records with
+            | 0 -> $"Not every stored record in {where} could be listed."
+            | 1 -> $"1 stored record in {where} cannot be read."
+            | several -> $"{several} stored records in {where} cannot be read.")
+
+    let waiting =
+        held
+        |> List.filter consumesTime
+        |> List.countBy (fun a -> a.ActorId, (a.Occurrence.LocalDate.Year, a.Occurrence.LocalDate.Month))
+        |> List.filter (fst >> chosen)
+        |> List.map (fun (key, records) ->
+            match records with
+            | 1 -> $"1 record in {place key} was changed outside Chrona and waits to be accepted."
+            | several -> $"{several} records in {place key} were changed outside Chrona and wait to be accepted.")
+
+    match unread @ waiting with
+    | [] -> None
+    | parts -> Some(String.Join(" ", parts @ [ "Totals leave out that time, so they may be too low." ]))
+
+/// What the months read here leave out of every total.
+let missingTime (model: Model) (chosen: string * (int * int) -> bool) =
+    missingText model model.Store.Missing model.Store.Held chosen
+
+/// What a report leaves out, of the people and months it covers.
+let reportMissing (model: Model) =
+    let filter = reportFilter model
+    let months = monthsBetween filter.From filter.To |> Set.ofList
+    let elsewhere = if acrossOrganizations model then model.Elsewhere |> Map.toList |> List.map snd else []
+
+    missingText
+        model
+        (model.Store.Missing @ (elsewhere |> List.collect _.Missing))
+        (model.Store.Held @ (elsewhere |> List.collect _.Held))
+        (fun (actorId, month) -> months.Contains month && (filter.ActorIds.IsEmpty || List.contains actorId filter.ActorIds))
+
 /// The export the report form describes, generated at the model's instant.
 
 let exportText (model: Model) =
@@ -182,5 +236,5 @@ let exportText (model: Model) =
     let policies = reportPolicies model
 
     match model.Report.Format with
-    | "json" -> Reports.json policies header all
-    | _ -> Reports.csv policies header all
+    | "json" -> Reports.jsonOf (reportMissing model) policies header all
+    | _ -> Reports.csvOf (reportMissing model) policies header all

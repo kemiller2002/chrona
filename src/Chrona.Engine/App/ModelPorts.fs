@@ -147,6 +147,14 @@ type ConflictCase =
       Request: StoreRequest
       Divergences: Reconcile.Divergence list }
 
+/// A month of someone's stored time that could not all be read.
+type MissingTime =
+    { ActorId: string
+      Month: int * int
+      /// How many records cannot be read; 0 when what the folder holds was
+      /// not all listed, so how many is not known.
+      Records: int }
+
 type StoreState =
     { Kind: StoreKind
       /// Commits sent and not yet answered, oldest first.
@@ -160,10 +168,21 @@ type StoreState =
       Failure: string option
       /// What was found wrong in the records read (39, 41).
       Integrity: Diagnostic list
+      /// The months whose stored time could not all be read: totals of them
+      /// are too low.
+      Missing: MissingTime list
       /// The person's records edited outside Chrona, held until reviewed (41).
       Held: Activity list
       /// Changes not stored because the records moved, awaiting the person.
       Conflicts: ConflictCase list
+      /// The changes this browser's storage holds now, by commit id: they
+      /// outlive the page. A pending change not among them does not.
+      Kept: Set<string>
+      /// Why this browser would not store a change, while one is not stored.
+      KeepProblem: string option
+      /// Changes of a session that ended, by commit id, that this browser had
+      /// not stored: the page still holds them until the records open again.
+      LeftInPage: Set<string>
       /// Where the unsent changes stand.
       Sync: SyncState
       /// How many of the ledger's audit entries were handed to the store.
@@ -288,6 +307,10 @@ type Elsewhere =
       /// What was read: everyone's time or only the person's, and the months.
       Everyone: bool
       Months: (int * int) list
+      /// Its months whose stored time could not all be read, and its
+      /// records changed outside Chrona, not yet accepted.
+      Missing: MissingTime list
+      Held: Activity list
       /// Why it could not be read, when it could not.
       Failure: string option }
 
@@ -309,6 +332,8 @@ type StoreContents =
       /// The audit trail of the records read, oldest first (25).
       Audit: Ledger.AuditEntry list
       Problems: Diagnostic list
+      /// The months whose stored time could not all be read.
+      Missing: MissingTime list
       /// The months whose folders were read, as (year, month).
       Months: (int * int) list
       /// Other people's months read, for reports across people (WI-0039).

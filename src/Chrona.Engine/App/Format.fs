@@ -27,6 +27,9 @@ let clock (time: TimeOnly) = time.ToString("h:mm tt", invariant)
 /// `Thursday, October 8`.
 let longDate (date: DateOnly) = date.ToString("dddd, MMMM d", invariant)
 
+/// `October 2026`.
+let monthName (year: int) (month: int) = DateOnly(year, month, 1).ToString("MMMM yyyy", invariant)
+
 /// `Thursday, October 8, 2026`.
 let fullDate (date: DateOnly) = date.ToString("dddd, MMMM d, yyyy", invariant)
 

@@ -307,6 +307,7 @@ let ``where a deployment serves several organizations, the address names the one
                   Held = []
                   Audit = []
                   Problems = []
+                  Missing = []
                   Months = []
                   Others = []
                   History = []
@@ -338,6 +339,19 @@ let ``a link into another organization opens that organization`` () =
     Assert.Equal("org_a", moved.Session.OrganizationId)
     Assert.Equal<string list>([ "org_a" ], opensFor effects)
     Assert.Equal(Places.Track, moved.Place)
+
+[<Fact>]
+let ``a link into another organization waits while a change is in this page only`` () =
+    let model, _ = signedInAt twoOrganizations "#/day/2026-10-08?org=org_b"
+    let unstored = { model with Store = { model.Store with Kind = Durable "acme/chrona-data"; LeftInPage = Set.ofList [ "COMMIT-1" ] } }
+    let waiting, effects = (unstored, []) |> step (LocationMoved "#/track?org=org_a")
+    Assert.Equal("org_b", waiting.Session.OrganizationId)
+    Assert.Empty(opensFor effects)
+    Assert.Equal(Some ChangesInPage, waiting.RouteProblem)
+    // Stored: the page moves on by itself.
+    let moved, effects = (waiting, []) |> step (ChangesKept([ "COMMIT-1" ], None))
+    Assert.Equal("org_a", moved.Session.OrganizationId)
+    Assert.Equal<string list>([ "org_a" ], opensFor effects)
 
 [<Fact>]
 let ``an organization the deployment does not serve is not found`` () =

@@ -136,6 +136,7 @@ let rec internal settle (resumed: bool) (model: Model) : Model * Effect list =
         | Ok address ->
             match organizationStep model address with
             | MissingOrganization organization -> { model with RouteProblem = Some(RecordMissing("organization", organization)) }, corrected
+            | SwitchTo _ when UpdateTimerKeeping.leaveWarns model -> { model with RouteProblem = Some ChangesInPage }, corrected
             // A link into another of the deployment's organizations: nothing of
             // this one stays in the page, and the other's records are opened.
             | SwitchTo organization ->

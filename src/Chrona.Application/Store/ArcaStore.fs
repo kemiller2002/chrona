@@ -17,6 +17,7 @@ open Chrona.Application.StoreState
 open Chrona.Application.StoreUnsentQueue
 open Chrona.Application.StoreIndex
 open Chrona.Application.StorePage
+open Chrona.Application.StoreKeeping
 open Chrona.Application.StoreReads
 open Chrona.Application.StoreSync
 open Chrona.Application.StoreHolding
@@ -61,7 +62,7 @@ let arca (bridge: Bridge) (backend: Backend) (now: unit -> DateTimeOffset) (newK
       Commit =
         fun request ->
             if requested then
-                serial page (commitJob page request)
+                commit page request
             else
                 memory.Commit request
       Read = fun dates -> if requested then serial page (readJob page dates)
@@ -81,7 +82,11 @@ let arca (bridge: Bridge) (backend: Backend) (now: unit -> DateTimeOffset) (newK
       SendEarlier = fun () -> if requested then serial page (earlierJob page true)
       DiscardEarlier = fun () -> if requested then serial page (earlierJob page false)
       Claim = fun () -> if requested then serial page (claimJob page)
-      Reconnect = fun () -> if requested then serial page (reconnectJob page)
+      Reconnect =
+        fun () ->
+            if requested then
+                storageClosed page
+                serial page (reconnectJob page)
       Lost = fun () -> if requested then serial page (lostJob page)
       SignedOut = fun choice unsent -> if requested then serial page (leaveJob page choice unsent)
       ClearDevice = fun () -> if requested then serial page (clearJob page) else memory.ClearDevice() }

@@ -38,6 +38,15 @@ let MaxRetryMs = 60000
 [<Literal>]
 let FirstRetryMs = 5000
 
+/// A change stored in this browser before its job runs (`StoreKeeping`).
+[<NoComparison; NoEquality>]
+type Incoming =
+    { /// The commit id: the operation's idempotency key.
+      Id: string
+      Account: AccountId
+      At: DateTimeOffset
+      Operation: Operation }
+
 /// What this page's store holds while it runs: its connection to the page
 /// and to where the data lives, the records as opened, its jobs, the queues
 /// it holds, and what it knows of the inboxes. One per page, made by
@@ -70,6 +79,24 @@ type Page =
       /// person signs out, or another tab takes one over. A Web Lock is not
       /// re-entrant, so a queue this page holds is never asked for again.
       Held: Dictionary<string, Arca.Limen.OwnedQueue>
+      /// Changes made whose jobs have not run, in order: stored after the
+      /// queue meanwhile.
+      mutable Incoming: Incoming list
+      /// Those of them the browser would not store when last tried.
+      mutable RefusedToStore: Set<string>
+      /// Those another tab took over before their jobs ran.
+      HandedOver: HashSet<string>
+      /// What this browser's storage holds of the queue, by idempotency key,
+      /// and why it would not store more: as last told the engine.
+      mutable Stored: Set<string>
+      mutable StoreProblem: string option
+      /// Why the save under way left a change out, if it did.
+      mutable StoreRefusal: string option
+      /// Saves the queue this page holds again, with what came since.
+      mutable StoreAgain: unit -> Async<unit>
+      /// A save or load of the queue is under way; those after it wait.
+      mutable Storing: bool
+      StoringNext: Queue<unit -> unit>
       mutable RetryMs: int
       mutable Retrying: bool
       /// How many times each entry was decided again, by sequence.
@@ -111,6 +138,15 @@ let create (bridge: Bridge) (backend: Backend) (now: unit -> DateTimeOffset) (ne
       Cache = None
       EarlierWaiting = 0
       Held = Dictionary<string, Arca.Limen.OwnedQueue>()
+      Incoming = []
+      RefusedToStore = Set.empty
+      HandedOver = HashSet<string>()
+      Stored = Set.empty
+      StoreProblem = None
+      StoreRefusal = None
+      StoreAgain = fun () -> async.Return()
+      Storing = false
+      StoringNext = Queue<unit -> unit>()
       RetryMs = FirstRetryMs
       Retrying = false
       Decided = Dictionary<int64, int>()

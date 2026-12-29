@@ -20,6 +20,7 @@ open Chrona.Application.StoreState
 open Chrona.Application.StoreUnsentQueue
 open Chrona.Application.StoreIndex
 open Chrona.Application.StorePage
+open Chrona.Application.StoreKeeping
 open Chrona.Application.StoreReads
 open Chrona.Application.StoreSync
 
@@ -145,6 +146,7 @@ let ready (page: Page) (state: Opened) =
                     let! options = queueOptions page ()
                     match! Arca.Limen.LimenQueue.own page.Host options state.Folder with
                     | Arca.Limen.QueueOpening.Owned owned ->
+                        let owned = keeping page owned
                         page.Held[lock] <- owned
                         return! keep owned state
                     | Arca.Limen.QueueOpening.OwnedElsewhere -> return { state with Owned = None; Holder = HeldElsewhere false; Note = None }
@@ -234,6 +236,7 @@ let adoptJob (page: Page) (owned: Arca.Limen.OwnedQueue) (lock: string) () =
     async {
         match page.Opened with
         | Some state when lockOf state.Folder = lock ->
+            let owned = keeping page owned
             page.Held[lock] <- owned
             let mine = state.Queue.Entries |> List.filter waits
             let! loaded = owned.Store.Load()
@@ -404,6 +407,7 @@ let reconnectJob (page: Page) () =
             let! options = queueOptions page ()
             match! Arca.Limen.LimenQueue.own page.Host options state.Folder with
             | Arca.Limen.QueueOpening.Owned owned ->
+                let owned = keeping page owned
                 page.Held[lock] <- owned
                 // Loaded first: the store reports what it found.
                 let! _ = owned.Store.Load()
@@ -436,12 +440,12 @@ let lostJob (page: Page) () =
         match page.Opened with
         | Some state when state.Holder = HeldHere && state.Owned.IsSome ->
             page.Held.Remove(lockOf state.Folder) |> ignore
-            // Everything this tab held was kept: it is the other tab's now.
-            page.Handed.AddRange(state.Queue.Entries |> List.filter waits |> List.map _.Operation.IdempotencyKey)
+            // What this tab stored is the other tab's now; the rest stays.
+            handOver page state.Queue
 
             let state =
                 { state with
-                    Queue = OfflineQueue.create state.Queue.Policy
+                    Queue = state.Queue.Entries |> List.filter (stored page >> not) |> laidOver state.Folder (OfflineQueue.create state.Queue.Policy)
                     Owned = None
                     Holder = HeldElsewhere false
                     Note = None }

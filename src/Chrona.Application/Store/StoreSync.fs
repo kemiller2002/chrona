@@ -20,6 +20,7 @@ open Chrona.Application.StoreState
 open Chrona.Application.StoreUnsentQueue
 open Chrona.Application.StoreIndex
 open Chrona.Application.StorePage
+open Chrona.Application.StoreKeeping
 open Chrona.Application.StoreReads
 
 let sync (page: Page) (state: Opened) (offline: bool) =
@@ -56,13 +57,12 @@ let persist (page: Page) (state: Opened) (queue: OfflineQueue) =
                 // queued again by Arca in a queue of this page's own
                 // (ARCA-OFF-009), numbered afresh.
                 page.Held.Remove(lockOf state.Folder) |> ignore
-                // By idempotency key: `queue` may be numbered afresh.
-                let kept = state.Queue.Entries |> List.map _.Operation.IdempotencyKey |> Set.ofList
-                page.Handed.AddRange(state.Queue.Entries |> List.filter waits |> List.map _.Operation.IdempotencyKey)
+                handOver page state.Queue
                 // Decisions were counted by the old numbers.
                 page.Decided.Clear()
 
-                let added = queue.Entries |> List.filter (fun entry -> not (kept.Contains entry.Operation.IdempotencyKey))
+                // By idempotency key: `queue` may be numbered afresh.
+                let added = queue.Entries |> List.filter (stored page >> not)
 
                 return
                     { state with
@@ -70,6 +70,9 @@ let persist (page: Page) (state: Opened) (queue: OfflineQueue) =
                         Owned = None
                         Holder = HeldElsewhere false
                         Note = None }
+            // Full: tried again with the next change, for room may be made.
+            // What is not stored meanwhile is known, and said (`Stored`).
+            | Error(QueueStoreFailure.QuotaExceeded _) -> return { state with Queue = queue }
             | Error failure ->
                 let note =
                     match failure, (owned.Diagnostics()).Ownership with
@@ -276,7 +279,6 @@ and drain (page: Page) () : Async<Update.Msg list> =
                         // The repository moved under it: Chrona's rules
                         // decide it again on what is stored now (21).
                         let tries = (match page.Decided.TryGetValue entry.Sequence with | true, n -> n | _ -> 0) + 1
-                        page.Decided[entry.Sequence] <- tries
 
                         match recordsOf state.Folder entry with
                         | Error _ ->
@@ -289,6 +291,10 @@ and drain (page: Page) () : Async<Update.Msg list> =
                             match! refresh page state (datesOf changed) with
                             | Error _ -> return offline state
                             | Ok fresh ->
+                                // Counted only once GitHub has answered: out
+                                // of reach is not "kept changing".
+                                page.Decided[entry.Sequence] <- tries
+
                                 let freshToken =
                                     match fresh.Basis with
                                     | ReadAt token -> token

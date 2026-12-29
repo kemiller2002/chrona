@@ -28,16 +28,19 @@ let internal timersOf (request: StoreRequest) =
     |> List.filter (fun a -> a.Revision = 1 && a.EntryMethod = EntryMethod.Timer)
     |> List.collect _.Lineage
 
-/// The timers in this page's changes that are not stored: on their way, or
-/// refused and waiting for the person.
-let unsentTimers (model: Model) =
-    model.Store.Pending @ (model.Store.Conflicts |> List.map _.Request) |> List.collect timersOf |> Set.ofList
+/// This page's changes that GitHub does not have, on their way or refused and
+/// waiting for the person: those this browser stored, which outlive the page,
+/// and those it did not (yet).
+let private unsentChanges (model: Model) =
+    model.Store.Pending @ (model.Store.Conflicts |> List.map _.Request)
+    |> List.partition (fun request -> model.Store.Kept.Contains request.CommitId)
 
-/// Whether this tab's unsent changes would outlive the page.
-let private queued (model: Model) =
-    match model.Store.Kind with
-    | Durable _ -> model.Store.Sync.KeptInBrowser
-    | InMemory -> false
+let private timersIn (requests: StoreRequest list) = requests |> List.collect timersOf |> Set.ofList
+
+/// The timers in this page's changes that are not stored on GitHub.
+let unsentTimers (model: Model) =
+    let kept, inPage = unsentChanges model
+    timersIn (kept @ inPage)
 
 // ---- what the browser holds ------------------------------------------------------
 
@@ -76,7 +79,14 @@ let private undecided (model: Model) = kept model @ model.SavingTimers
 /// (its entries are the same ones, so saved twice they are stored once); and
 /// those saved in a change the browser keeps, or another tab took over.
 let private listed (model: Model) =
-    let unsent = if queued model then Set.empty else unsentTimers model
+    let unsent =
+        // Being stored now: should the page die first, a timer listed as on
+        // its way in no change the browser has is held again when it opens.
+        if model.Store.Kind <> InMemory && model.Store.Sync.KeptInBrowser && model.Store.KeepProblem.IsNone then
+            Set.empty
+        else
+            unsentChanges model |> snd |> timersIn
+
     let inPage, sent = model.SavingTimers |> List.partition (fun timer -> unsent.Contains(TimerRecord.idOf timer))
     kept model @ inPage, sent
 
@@ -87,11 +97,22 @@ let notKept (model: Model) =
     | None -> []
     | Some _ ->
         let reached = reached model.TimerKeeping
-        let elsewhere = if queued model then unsentTimers model else Set.empty
+        let elsewhere = unsentChanges model |> fst |> timersIn
 
         undecided model
         |> List.filter (fun timer ->
             not (elsewhere.Contains(TimerRecord.idOf timer)) && reached (TimerRecord.idOf timer) < Some(TimerRecord.progress timer))
+
+/// The changes only this page has, by commit id. Where the deployment stores
+/// nothing, nothing outlives the tab, and the page says so from the start.
+let internal inPageOnly (model: Model) =
+    match model.Store.Kind with
+    | Durable _ -> unsentChanges model |> snd |> List.map _.CommitId |> Set.ofList |> Set.union model.Store.LeftInPage
+    | InMemory -> Set.empty
+
+/// Whether leaving the page now would lose something the person made here.
+let leaveWarns (model: Model) =
+    not (notKept model).IsEmpty || not (inPageOnly model).IsEmpty
 
 // ---- what it should hold ----------------------------------------------------------
 

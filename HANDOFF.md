@@ -321,6 +321,38 @@ for the diagnosis, the evidence, and one unexercised watch item.
     leaves the page as it is.
   - `TimerSequenceTests` runs random sequences on two devices and on two
     tabs, some with storage, GitHub and tabs failing.
+- Changes are stored as they are made (`StoreKeeping`). The store does one
+  job at a time, and a job may wait seconds for GitHub. A change made
+  meanwhile is stored at once, after what the queue holds, and sent when its
+  own job runs. The queue's format is unchanged.
+  - The engine is told which changes the browser holds (`ChangesKept`). Only
+    those are counted as waiting to be sent. The page says of the others that
+    they are still being saved, or are in this page only, and why.
+  - The browser asks before the page is left only while something is not
+    stored: the page then holds `#leave-warns`, which the kernel's
+    `beforeunload` listener looks for.
+  - When the storage is full, each next change tries again with those before
+    it. A tab that does not hold the queue still keeps its changes in the page
+    only, and says so.
+  - A link into another organization waits while a change is in the page only.
+  - A try to send counts towards "kept changing" only when GitHub answered.
+  - Known: a tab that opens or takes the queue while the storage is full gets
+    localStorage from Arca. It then does not show or send what IndexedDB
+    holds; the next page opened does.
+  - `StoreKeepingTests` (with random runs of two tabs, more of them with
+    `CHRONA_KEEPING_SEEDS`) and `app-kept-changes.spec.js` cover it. The browser
+    test kills Chromium at random moments (`CHRONA_KILL_ROUNDS` sets how
+    often).
+- Clocks that are behind: a revision is never timed before the one it
+  follows. Older Chrona wrote such records. They are read when the revision is
+  2 or more, since the times say when and never how long. A first revision
+  changed before it was made, a revision below 1 and negative minutes are
+  still damage.
+- Time that cannot be read is said to be missing (`UpdateReports.missingTime`):
+  above every page, beside the period's submission, in the report, on paper
+  and in both exports (a `# incomplete:` line, or an `incomplete` field, only
+  then). Records changed outside Chrona and not yet accepted count as missing
+  too. The period can still be submitted.
 - The device's timer (WI-0055): the active or stopped timer is kept in this
   browser per account (`TimerRecord`), recovered explicitly at startup, and
   keeps working when the records cannot be opened; a timer overlapping time

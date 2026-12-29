@@ -116,10 +116,12 @@ let private reopenIfReviewed =
     | Approved -> Reopened
     | other -> other
 
-let private bump (context: CommandContext) (activity: Activity) =
+/// The activity's next revision. A device's clock may be behind the one that
+/// made the record: a revision is never timed before the one it follows.
+let internal bump (context: CommandContext) (activity: Activity) =
     { activity with
         Revision = activity.Revision + 1
-        LastChangedAt = context.At }
+        LastChangedAt = context.At |> max activity.LastChangedAt |> max activity.CreatedAt }
 
 /// The creation rules a record must satisfy whenever it is recorded, amended
 /// or restored: a complete classification and no overlap (R2: amended

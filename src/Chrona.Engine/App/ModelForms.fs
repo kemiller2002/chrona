@@ -17,6 +17,9 @@ type RouteProblem =
     | AddressProblem of Limen.Routing.RouteError
     /// The address names a record that does not exist, by its kind and id.
     | RecordMissing of kind: string * id: string
+    /// The address is another organization's, and some changes are in this
+    /// page only: they would be lost, so it is opened once they are not.
+    | ChangesInPage
 
 /// What a form says about classification, as typed (strings, unvalidated).
 type ClassificationDraft =

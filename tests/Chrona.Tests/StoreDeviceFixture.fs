@@ -36,6 +36,11 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
     let mutable unreachableAttempt: int option = None
     /// GitHub cannot be reached: nothing is read or written.
     let mutable offline = false
+    /// GitHub is slow to answer a commit: it waits until `Wake`, as the
+    /// attempts of a page that cannot reach GitHub do.
+    let mutable slow = false
+    /// The browser refuses to store anything more in IndexedDB.
+    let mutable full = false
     /// GitHub refuses this account the repository, with this reason.
     let mutable refusing: string option = None
     /// GitHub refuses every write for good (no write access, for example).
@@ -89,6 +94,9 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
                 fun operation ->
                     async {
                         attempts <- attempts + 1
+
+                        if slow then
+                            do! bridge.Call(Bridge.Sleep 1) |> Async.Ignore
 
                         if offline || unreachableAttempt = Some attempts then
                             return! unreachable ()
@@ -301,8 +309,14 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
                         immediate
                     | Bridge.StoreOperation _, _ when not browser.IndexedDb -> Some Bridge.Missing
                     | Bridge.StoreOperation request, _ ->
-                        let result =
-                            indexedDb.Execute(Limen.Contract.Store.Codec.parseStoreRequest request |> ok) |> Async.RunSynchronously
+                        let request = Limen.Contract.Store.Codec.parseStoreRequest request |> ok
+
+                        match request with
+                        | Limen.Contract.Store.Types.StoreRequest.Transact(_, mode, _) when full && mode <> Limen.Contract.Store.Types.TransactionMode.Readonly ->
+                            indexedDb.Inject Limen.Store.FakeFault.Quota
+                        | _ -> ()
+
+                        let result = indexedDb.Execute request |> Async.RunSynchronously
 
                         Some(Bridge.Raw(Limen.Contract.Store.Codec.serializeStoreResult result))
                     | other, _ -> failwith $"unexpected browser call %A{other}"
@@ -315,6 +329,16 @@ type Device(github: InMemoryStore, visibility: RepositoryVisibility, environment
     member _.Offline
         with get () = offline
         and set value = offline <- value
+
+    /// GitHub takes its time over each commit, until `Wake`.
+    member _.Slow
+        with get () = slow
+        and set value = slow <- value
+
+    /// This browser's storage for Chrona is full.
+    member _.Full
+        with get () = full
+        and set value = full <- value
 
     /// What the person does while the browser and GitHub are still answering.
     member this.Meanwhile(act: unit -> unit) =

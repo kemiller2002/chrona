@@ -324,3 +324,29 @@ let ``two devices' timers that ran at the same time are both kept, and the secon
     Assert.Empty(heldMinutes laptop)
     phone.Return()
     Assert.Equal(60, timed phone)
+
+[<Fact>]
+let ``time saved is held again if the page dies before the browser stored its entry, and recorded once if it dies after`` () =
+    for storedFirst in [ false; true ] do
+        let github, browser = InMemoryStore(), Browser()
+        let device = opened github browser
+        startTimer 0.0 "Analysis" device
+        stopTimer 60.0 device
+        device.Offline <- true
+        device.Slow <- true
+        // The store is busy with this one, for as long as GitHub is slow.
+        record device "09:00" "10:00" "Before"
+
+        let reopenedHolds (expected: int list) (saved: int) =
+            device.Close()
+            let again = reopened github browser 61.0
+            Assert.Equal<int list>(expected, heldMinutes again)
+            Assert.Equal(saved, timed again)
+
+        if storedFirst then
+            save device
+            reopenedHolds [] 60
+        else
+            device.Meanwhile(fun () ->
+                save device
+                reopenedHolds [ 60 ] 0)

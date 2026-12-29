@@ -179,7 +179,7 @@ and never loses them silently. If some are unsent, the person chooses:
 - send them now (if GitHub cannot be reached, the choice comes back);
 - keep them on this device for this account, to be sent when the same
   account opens the records here again (with `sharedDevicePolicy: "ask"`,
-  the default); or
+  the default, and only once this browser has stored every one); or
 - discard them, after a confirmation that says how many.
 
 With `sharedDevicePolicy: "discardOnSignOut"`, keeping is not offered: on

@@ -25,6 +25,10 @@
 <!-- Transitions only (started, paused, saved): never the ticking timer. -->
 <p class="forma-visually-hidden" role="status" aria-live="polite" data-text="announcement"></p>
 
+<!-- Present while leaving would lose something: the page then asks first
+     (web-kernel/limen-wasm.js). -->
+<template data-if="leaveWarns"><span id="leave-warns" hidden></span></template>
+
 <!-- Before anyone may work: reading the deployment's configuration, a
      configuration that cannot be used, or signing in (CHX-022). -->
 <template data-if="screenConfiguring">
@@ -70,6 +74,9 @@
           </label>
         </fieldset>
         <button type="submit" class="chrona-action chrona-action--primary chrona-action--full" id="sign-in-button" data-bind-disabled="signInBusy" data-text="signInButton"></button>
+        <template data-if="unstoredLeft">
+          <p class="chrona-signin__notice" id="unstored-left" role="alert" data-text="unstoredLeftText"></p>
+        </template>
         <template data-if="hasSignInNotice">
           <p class="chrona-signin__notice" id="sign-in-notice" role="status" data-bind-data-code="signInNoticeCode" data-text="signInNotice"></p>
         </template>
@@ -163,6 +170,15 @@
         <div>
           <p class="forma-alert__title" data-text="timersNotKeptTitle"></p>
           <p data-text="timersNotKeptText"></p>
+        </div>
+      </aside>
+    </template>
+    <template data-if="timeMissing">
+      <aside class="forma-alert chrona-notice" role="status" data-tone="attention" id="time-missing">
+        <div class="forma-alert__icon" aria-hidden="true">!</div>
+        <div>
+          <p class="forma-alert__title">Some time is missing from the totals</p>
+          <p><span data-text="timeMissingText"></span> The records are listed under More.</p>
         </div>
       </aside>
     </template>
@@ -1761,6 +1777,7 @@
 
             <section class="forma-surface chrona-card" aria-labelledby="report-results-title">
               <h2 class="chrona-section-title" id="report-results-title">Activities</h2>
+              <template data-if="reportIncomplete"><p class="forma-alert chrona-notice" role="status" data-tone="attention" id="report-incomplete" data-text="reportIncompleteText"></p></template>
               <template data-if="hasReportOrganizationsNote"><p class="chrona-intro" id="report-organizations-note" data-text="reportOrganizationsNote"></p></template>
               <p class="chrona-intro"><span id="report-count" data-text="reportCount"></span> · <span data-text="reportRange"></span></p>
               <template data-if="reportEmpty">
@@ -2257,6 +2274,7 @@
         <h1 data-text="printTitle"></h1>
         <p data-text="printSubtitle"></p>
         <p data-text="printGenerated"></p>
+        <template data-if="reportIncomplete"><p id="print-incomplete" data-text="reportIncompleteText"></p></template>
       </header>
     </ef-print-header>
     <ef-print-section>

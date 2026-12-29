@@ -62,6 +62,9 @@ type Msg =
     | StoreResumed of StoreRequest list
     /// Where the unsent changes stand now.
     | SyncChanged of SyncState
+    /// The changes this browser's storage holds now, by commit id, and why
+    /// it would not store another, if it would not.
+    | ChangesKept of commitIds: string list * problem: string option
     /// The activity index was rebuilt from the records, or could not be: what
     /// happened, for the person.
     | IndexRebuilt of summary: string

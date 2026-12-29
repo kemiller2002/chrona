@@ -58,6 +58,11 @@ let internal identityView (model: Model) =
       text "signInButton" (if identity.Mode = SignInRequired true then "Signing in…" else "Sign in with GitHub")
       flag "retentionPage" (identity.Retention = ThisPage)
       flag "retentionTab" (identity.Retention = ThisTab)
+      flag "unstoredLeft" (not (canWork model) && not model.Store.LeftInPage.IsEmpty)
+      text
+          "unstoredLeftText"
+          (plural model.Store.LeftInPage.Count "change you made is" "changes you made are"
+           + " in this page only: your session ended before this browser stored everything. Leaving this page, even to sign in, may lose what is not stored.")
       flag "hasSignInNotice" (notice.IsSome && not (canWork model))
       flag "hasSessionNotice" (notice.IsSome && canWork model)
       text "signInNotice" (notice |> Option.map noticeText |> Option.defaultValue "")
@@ -108,11 +113,13 @@ let internal identityView (model: Model) =
       flag "screenStoreFailed" (identity.Mode = SignedInMode && model.Store.Failure.IsSome)
       // A newer Chrona deployed since this page started (WI-0063).
       flag "shellUpdate" model.Shell.Newer.IsSome
-      flag "shellReloadBlocked" (not model.Store.Conflicts.IsEmpty || not (UpdateTimerKeeping.notKept model).IsEmpty)
+      flag "shellReloadBlocked" (not model.Store.Conflicts.IsEmpty || UpdateTimerKeeping.leaveWarns model)
       text
           "shellUpdateText"
           (if not (UpdateTimerKeeping.notKept model).IsEmpty then
                "Save or discard the timer this browser could not keep first: reloading loses it."
+           elif model.Store.Conflicts.IsEmpty && UpdateTimerKeeping.leaveWarns model then
+               "Some of your changes are in this page only: reload once they are sent."
            elif model.Store.Conflicts.IsEmpty then
                "Reload when you are ready. Your unsent changes and your timer are kept; text typed into a form and not saved is not."
            else

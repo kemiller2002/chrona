@@ -111,5 +111,10 @@ export async function startPage(exportName, capabilities = []) {
 // sign-in client needs from the browser beyond Limen's core effects, and
 // reloading for a newer Chrona).
 export async function startApp() {
+  // The browser's own prompt, only while the engine says that leaving would
+  // lose something: it then shows this element (web/index.html).
+  window.addEventListener("beforeunload", (event) => {
+    if (document.getElementById("leave-warns") !== null) event.preventDefault();
+  });
   await startPage("DispatchApp", [scheduleCapability(), environmentCapability(), printCapability(), hostCapability(), lifecycleCapability(), coordinationCapability(), storeCapability({ namespace: "chrona" })]);
 }

@@ -273,6 +273,21 @@ let shown (state: Opened) =
     |> List.choose (recordsOf state.Folder >> Result.toOption)
     |> List.fold (fun stored changed -> StoredOverlay.overlay changed stored) state.Stored
 
+/// Of these people's months, those whose stored time could not all be read:
+/// a record that is none, or a folder not listed to its end.
+let missingIn (stored: Stored.Stored) (read: Set<string * (int * int)>) : MissingTime list =
+    let unlisted =
+        Stored.problems stored |> List.choose (function IncompleteRead folder -> Some folder | _ -> None) |> Set.ofList
+
+    read
+    |> Set.toList
+    |> List.choose (fun (actorId, month) ->
+        ActivityRecord.monthFolder actorId (firstOf month)
+        |> Result.toOption
+        |> Option.map (fun folder -> folder, Persistence.unusableIn folder stored.Activities)
+        |> Option.filter (fun (folder, records) -> records > 0 || unlisted.Contains(RelativePath.render folder))
+        |> Option.map (fun (_, records) -> { ActorId = actorId; Month = month; Records = records }))
+
 let contents (state: Opened) : StoreContents =
     let state = { state with Stored = shown state }
     let actorId = state.Session.ActorId
@@ -297,6 +312,7 @@ let contents (state: Opened) : StoreContents =
       Held = state.Stored.Activities.HeldForReview |> Map.toList |> List.map (fun (_, found) -> found.Activity)
       Audit = Stored.audit state.Stored
       Problems = Stored.problems state.Stored @ StorePublicationStatus.problems state
+      Missing = missingIn state.Stored (Set.map (fun month -> actorId, month) state.Months + state.Others)
       Publications = StorePublicationStatus.statusOf state
       Months = state.Months |> Set.toList
       Others = state.Others |> Set.toList

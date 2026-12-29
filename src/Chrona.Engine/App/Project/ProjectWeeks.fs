@@ -136,6 +136,14 @@ let internal periodPage (model: Model) =
         else
             "Reading this period's records from GitHub…"
 
+    // Said where the period is submitted: time that cannot be read is in no
+    // submission either.
+    let missing =
+        UpdateReports.missingTime model (fun (person, month) ->
+            person = actorId && List.contains month (UpdateReports.monthsBetween period.Start period.Finish))
+        |> Option.map (fun text -> $" {text}")
+        |> Option.defaultValue ""
+
     // Time on the days no submission holds: what submitting would submit.
     let left =
         PeriodReview.unsubmittedDays model.Reviews actorId period
@@ -161,13 +169,14 @@ let internal periodPage (model: Model) =
       // Submitting, reopening and approving (WI-0036).
       text
           "periodReviewState"
-          (match parts, left with
-           | _ when not read -> unread
-           | [], _ when uncovered.IsEmpty -> reviewStateText model state
-           | [], _ -> $"{reviewStateText model state} {notPart}"
-           | _ when not uncovered.IsEmpty -> notPart
-           | _, true -> "Some of this period is not submitted yet. Submitting it leaves out the days already submitted."
-           | _, false -> "Everything recorded in this period is submitted, in the parts below.")
+          ((match parts, left with
+            | _ when not read -> unread
+            | [], _ when uncovered.IsEmpty -> reviewStateText model state
+            | [], _ -> $"{reviewStateText model state} {notPart}"
+            | _ when not uncovered.IsEmpty -> notPart
+            | _, true -> "Some of this period is not submitted yet. Submitting it leaves out the days already submitted."
+            | _, false -> "Everything recorded in this period is submitted, in the parts below.")
+           + missing)
       flag "canSubmitPeriod" (left && permits model Access.SubmitOwnTime)
       text "submitPeriodLabel" (if PeriodReview.heldIn model.Reviews actorId period |> List.isEmpty then "Submit this period" else "Submit the days left")
       flag "hasPeriodParts" (not parts.IsEmpty)

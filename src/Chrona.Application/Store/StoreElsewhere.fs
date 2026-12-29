@@ -44,6 +44,8 @@ let readElsewhere (page: Page) (config: Deployment.DeploymentConfig) (session: S
               Members = []
               Everyone = everyone
               Months = months
+              Missing = []
+              Held = []
               Failure = None }
 
         let failed (reason: string) = { empty with Failure = Some reason }
@@ -108,6 +110,13 @@ let readElsewhere (page: Page) (config: Deployment.DeploymentConfig) (session: S
                                         Member = true
                                         SeesOrganization = sees
                                         Activities = activities
+                                        Missing =
+                                            missingIn stored (Set.ofList (months |> List.map (fun month -> session.ActorId, month)) + others)
+                                        Held =
+                                            stored.Activities.HeldForReview
+                                            |> Map.toList
+                                            |> List.map (fun (_, found) -> found.Activity)
+                                            |> List.filter (fun activity -> (everyone && sees) || activity.ActorId = session.ActorId)
                                         References = stored.References |> Map.toList |> List.map (fun (_, found) -> found.Item)
                                         Members = roster.Members |> Map.toList |> List.map snd }
     }

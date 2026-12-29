@@ -49,6 +49,10 @@ let project (model: Model) : View =
 
     let tone, headline, detail = storeLines model
 
+    // What the totals leave out; a report says it of its own months.
+    let missing =
+        if shows model (function Places.Reports _ -> true | _ -> false) then None else UpdateReports.missingTime model (fun _ -> true)
+
     let needsReferences =
         (Reference.selectable Reference.Project model.References).IsEmpty
         || (Reference.selectable Reference.ActivityType model.References).IsEmpty
@@ -76,6 +80,8 @@ let project (model: Model) : View =
       text "storeTone" tone
       text "storeHeadline" headline
       text "storeDetail" detail
+      flag "timeMissing" missing.IsSome
+      text "timeMissingText" (missing |> Option.defaultValue "")
       flag "queueElsewhere" (match model.Store.Sync.Holder with HeldElsewhere _ -> true | _ -> false)
       flag "queueWaiting" (model.Store.Sync.Holder = HeldElsewhere true)
       // Unsent changes from an earlier version that name no one (Arca 0.4.0).
@@ -90,6 +96,7 @@ let project (model: Model) : View =
       text
           "earlierDiscardText"
           ("Discard " + plural model.Store.Sync.Earlier "change" "changes" + "? They will not be saved anywhere, and this cannot be undone.")
+      flag "leaveWarns" (UpdateTimerKeeping.leaveWarns model)
       flag "offlineInPage" (offlineInPage model.Store.Sync)
       flag "hasQueueNotice" model.Store.Sync.Notice.IsSome
       text "queueNotice" (model.Store.Sync.Notice |> Option.defaultValue "")

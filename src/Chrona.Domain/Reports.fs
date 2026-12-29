@@ -350,13 +350,17 @@ let cell (column: string) (value: string) =
 /// RFC 4180 CSV with LF line endings. The header block, lines beginning
 /// `#`, names the schema, organization, generation time, filter and duration
 /// semantics before the column row.
-let csv (policies: Billing.BillingPolicy list) (header: Header) (activities: Activity list) =
+///
+/// `incomplete` says what is missing from the activities, when something is:
+/// one more line, only then.
+let csvOf (incomplete: string option) (policies: Billing.BillingPolicy list) (header: Header) (activities: Activity list) =
     let rows = select header.Filter activities
 
     let meta =
         [ "schema", Schema
           "organization", header.OrganizationId
           "generatedAt", instant header.GeneratedAt
+          yield! incomplete |> Option.map (fun text -> "incomplete", text) |> Option.toList
           yield! filterFields header.Filter |> List.map (fun (k, v) -> $"filter.{k}", v)
           yield! semantics |> List.map (fun (k, v) -> $"semantics.{k}", v) ]
         // One cell each: a filter's text can hold a comma, which would
@@ -376,9 +380,11 @@ let csv (policies: Billing.BillingPolicy list) (header: Header) (activities: Act
 
     String.Join("\n", lines) + "\n"
 
+let csv = csvOf None
+
 /// The same report as JSON: keys in a fixed order, indented, no trailing
 /// whitespace.
-let json (policies: Billing.BillingPolicy list) (header: Header) (activities: Activity list) =
+let jsonOf (incomplete: string option) (policies: Billing.BillingPolicy list) (header: Header) (activities: Activity list) =
     let rows = select header.Filter activities
     let sum = totals policies rows
     let buffer = ArrayBufferWriter<byte>()
@@ -389,6 +395,7 @@ let json (policies: Billing.BillingPolicy list) (header: Header) (activities: Ac
         w.WriteString("schema", Schema)
         w.WriteString("organization", header.OrganizationId)
         w.WriteString("generatedAt", instant header.GeneratedAt)
+        incomplete |> Option.iter (fun text -> w.WriteString("incomplete", text))
         w.WritePropertyName "filter"
         w.WriteStartObject()
         for k, v in filterFields header.Filter do
@@ -432,3 +439,5 @@ let json (policies: Billing.BillingPolicy list) (header: Header) (activities: Ac
     )
 
     Encoding.UTF8.GetString(buffer.WrittenSpan) + "\n"
+
+let json = jsonOf None

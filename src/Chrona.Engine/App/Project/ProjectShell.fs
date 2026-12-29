@@ -72,6 +72,29 @@ let internal unsentDetail (sync: SyncState) =
     | _, false, Some note -> $"{note} Keep this page open until they are sent."
     | _, false, None -> "This browser cannot keep them. Keep this page open until they are sent."
 
+/// The unsent changes for the person: a headline that counts as waiting only
+/// those this browser stored, and what becomes of them all.
+let internal waitingLines (store: StoreState) =
+    let kept, others = store.Pending |> List.partition (fun request -> store.Kept.Contains request.CommitId)
+    let keptText = plural kept.Length "change waits" "changes wait" + " to be sent"
+    let some = if kept.IsEmpty then "" else " more"
+    let count = $"{others.Length}{some} " + (if others.Length = 1 then "change is" else "changes are")
+
+    match others, store.Sync.KeptInBrowser, store.KeepProblem with
+    | [], _, _ when not kept.IsEmpty && not store.Sync.KeptInBrowser ->
+        keptText, "They are kept in this browser and sent, in order, when GitHub can be reached."
+    | [], _, _ -> keptText, unsentDetail store.Sync
+    // On its way to this browser's storage.
+    | _, true, None ->
+        (if kept.IsEmpty then $"{count} still being saved" else keptText),
+        $"{count} still being saved in this browser. Keep this page open until that is done."
+    | _, true, Some problem ->
+        (if kept.IsEmpty then $"{count} in this page only" else keptText),
+        $"{count} in this page only. {problem} Keep this page open until they are sent."
+    | _, false, _ ->
+        (if kept.IsEmpty then $"{count} in this page only" else keptText),
+        (if kept.IsEmpty then "" else $"{count} in this page only. ") + unsentDetail store.Sync
+
 /// Where this browser's unsent changes are kept, as a mode (WI-0067,
 /// WI-0059: Limen LCP-065).
 let internal queueMode (kind: StoreKind) (sync: SyncState) =
@@ -99,6 +122,10 @@ let internal localStamp (model: Model) (instant: DateTimeOffset) =
         $"{Format.longDate o.LocalDate}, {Format.clock o.LocalTime}"
     | None -> instant.ToString("u")
 
+/// Whether a change is in this page only, now.
+let internal leaveIsUnsafe (store: StoreState) =
+    store.Pending |> List.exists (fun request -> not (store.Kept.Contains request.CommitId))
+
 let internal storeLines (model: Model) =
     let store = model.Store
 
@@ -120,7 +147,9 @@ let internal storeLines (model: Model) =
             if store.Pending.IsEmpty then
                 ""
             else
-                plural store.Pending.Length "change waits" "changes wait" + " to be sent. "
+                match waitingLines store with
+                | headline, detail when leaveIsUnsafe store -> $"{headline}. {detail} "
+                | headline, _ -> headline + ". "
 
         "attention",
         "Offline: your records as of " + localStamp model store.Cached.Value,
@@ -128,10 +157,10 @@ let internal storeLines (model: Model) =
         + "GitHub cannot be reached, so these are your records as GitHub last gave them to this browser. Changes you make are kept and checked against GitHub's records before they are sent."
     | _, _ when not store.Pending.IsEmpty && store.Sync.Offline ->
         "attention",
-        "Offline: " + plural store.Pending.Length "change waits" "changes wait" + " to be sent",
-        unsentDetail store.Sync
-    | _, _ when not store.Pending.IsEmpty && not store.Sync.KeptInBrowser ->
-        "progress", "Saving…", plural store.Pending.Length "change" "changes" + ". " + unsentDetail store.Sync
+        "Offline: " + fst (waitingLines store),
+        snd (waitingLines store)
+    | _, Durable _ when not store.Pending.IsEmpty && leaveIsUnsafe store ->
+        "progress", "Saving…", plural store.Pending.Length "change" "changes" + ". " + snd (waitingLines store)
     | _, _ when not store.Pending.IsEmpty -> "progress", "Saving…", plural store.Pending.Length "change" "changes"
     | _, InMemory ->
         "memory",

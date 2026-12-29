@@ -65,14 +65,18 @@ let internal pageReturned (model: Model) =
 /// them. Unsent changes and the timer are kept across a reload already.
 let internal reloadShell (model: Model) =
     match model.Shell.Newer with
-    // Nor a timer this browser could not keep: it would go with the page.
-    | Some _ when model.Store.Conflicts.IsEmpty && (UpdateTimerKeeping.notKept model).IsEmpty -> model, [ ReloadPage ]
+    // Nor a timer or change this browser does not keep: it would go with the page.
+    | Some _ when model.Store.Conflicts.IsEmpty && not (UpdateTimerKeeping.leaveWarns model) -> model, [ ReloadPage ]
     | _ -> model, []
 
 /// The model a new session starts from: nothing of the previous person's
-/// remains in memory. The route, the zone and the deployment carry over.
+/// remains in memory. The route, the zone and the deployment carry over, and
+/// so does that some changes are in this page only.
 let internal fresh (session: Session) (identity: IdentityState) (model: Model) =
-    { Model.initial session model.Store.Kind model.Now with
+    let next = Model.initial session model.Store.Kind model.Now
+
+    { next with
+        Store = { next.Store with LeftInPage = UpdateTimerKeeping.inPageOnly model }
         Place = model.Place
         RouteProblem = model.RouteProblem
         Router = model.Router
@@ -159,8 +163,10 @@ let internal storeOpened (contents: StoreContents) (model: Model) =
                 Kind = Durable contents.Name
                 Opening = false
                 Failure = None
+                LeftInPage = Set.empty
                 Confirmation = None
                 Integrity = contents.Problems
+                Missing = contents.Missing
                 Held = contents.Held
                 Months = contents.Months
                 Others = contents.Others

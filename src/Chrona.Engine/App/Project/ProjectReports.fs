@@ -112,6 +112,8 @@ let internal reportView (model: Model) =
       text "reportTo" (Format.isoDate filter.To)
       text "reportText" draft.Text
       text "reportRange" range
+      flag "reportIncomplete" (UpdateReports.reportMissing model).IsSome
+      text "reportIncompleteText" (UpdateReports.reportMissing model |> Option.defaultValue "")
       flag "reportIncludeRemoved" draft.IncludeRemoved
       items "reportProjectOptions" (anyOf Reference.Project draft.ProjectId)
       items "reportTypeOptions" (anyOf Reference.ActivityType draft.ActivityTypeId)

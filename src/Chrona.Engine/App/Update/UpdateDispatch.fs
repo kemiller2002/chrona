@@ -165,6 +165,8 @@ let internal step (ctx: Ctx) (msg: Msg) (model: Model) : Model * Effect list =
             | _ -> model.Announcement
 
         tended { model with Store = { model.Store with Sync = sync }; Announcement = announcement; QueueRead = true }
+    | ChangesKept(commitIds, problem) ->
+        { model with Store = { model.Store with Kept = Set.ofList commitIds; KeepProblem = problem; LeftInPage = model.Store.LeftInPage - Set.ofList commitIds } }, []
     | DeviceCleared(Ok()) ->
         { model with
             Identity = { model.Identity with DeviceClear = None; DeviceNote = None }

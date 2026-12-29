@@ -68,6 +68,14 @@ let private describeIntegrity =
     | IntegrityFailure.HashMismatch _ -> "the record changed since it was read"
     | IntegrityFailure.ImmutableChanged _ -> "an immutable record changed"
 
+/// Whether a record's times are ones no Chrona wrote. A record is made with
+/// both times the same, so a first revision changed before it was made is
+/// damaged. A later one is not: Chrona once let a device whose clock was
+/// behind write such records, all else in them being right, and their hours
+/// count. The times say when, never how long.
+let private madeAfterChanged (activity: Activity) =
+    activity.Revision = 1 && activity.LastChangedAt < activity.CreatedAt
+
 /// One stored object as an activity, or why it cannot be one.
 let private decode (stored: StoredObject) : Result<StoredActivity, Diagnostic> =
     let where = RelativePath.render stored.Path
@@ -92,7 +100,7 @@ let private decode (stored: StoredObject) : Result<StoredActivity, Diagnostic> =
         |> Result.bind (fun found ->
             let activity = found.Activity
 
-            if activity.Revision < 1 || activity.LastChangedAt < activity.CreatedAt || activity.Minutes < 0 then
+            if activity.Revision < 1 || madeAfterChanged activity || activity.Minutes < 0 then
                 Error(ImpossibleRevision activity.ActivityId)
             else
                 Ok found)
@@ -195,6 +203,12 @@ let recordFiles (folder: RelativePath) (listing: Listing) : RelativePath list * 
          []
      else
          [ IncompleteRead(RelativePath.render folder) ])
+
+/// How many records in this folder cannot be read: their time is in no
+/// list and no total.
+let unusableIn (folder: RelativePath) (snapshot: Snapshot) =
+    let inside = RelativePath.render folder + "/"
+    snapshot.Unusable |> Map.toList |> List.filter (fun (path, _) -> path.StartsWith(inside, System.StringComparison.Ordinal)) |> List.length
 
 /// The ledger the snapshot's valid activities make. Held and unusable
 /// records are not in it.
@@ -305,10 +319,7 @@ let acceptance
 
     match ownership @ reviewProblems context (trusted |> List.filter (fun a -> a.ActivityId <> held.ActivityId)) held with
     | [] ->
-        Ok
-            { held with
-                Revision = held.Revision + 1
-                LastChangedAt = max context.At held.LastChangedAt }
+        Ok(Ledger.bump context held)
     | problems -> Error problems
 
 /// The snapshot once the person accepted these held records, as they

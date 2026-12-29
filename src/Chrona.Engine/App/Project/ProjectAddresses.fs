@@ -40,6 +40,8 @@ let internal problemView (model: Model) =
         | None -> "", "", ""
         | Some(RecordMissing(what, id)) ->
             "not-found", "Not found", $"Nothing in your records is the {what} with the id \"{id}\". It may have been removed, or the link may be wrong."
+        | Some ChangesInPage ->
+            "waiting", "Not opened yet", "Some of your changes are in this page only, and opening another organization would lose them. It opens by itself once they are stored or sent."
         | Some(AddressProblem problem) ->
             match problem with
             | Limen.Routing.RouteError.NotPermitted route when route = Places.Names.Entry ->

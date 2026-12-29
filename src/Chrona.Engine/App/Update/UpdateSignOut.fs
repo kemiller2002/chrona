@@ -42,7 +42,8 @@ let internal policy (model: Model) =
 /// the records moved is kept with the unsent ones, where the browser can).
 let canKeepUnsent (model: Model) =
     policy model = Deployment.Ask
-    && (model.Store.Conflicts.IsEmpty || model.Store.Sync.KeptInBrowser)
+    && model.Store.Pending @ (model.Store.Conflicts |> List.map _.Request)
+       |> List.forall (fun request -> model.Store.Kept.Contains request.CommitId)
     && (UpdateTimerKeeping.notKept model).IsEmpty
     && unsentWork model > 0
 
@@ -127,6 +128,8 @@ let internal onIdentityEvent (name: string) (value: string) (model: Model) =
     // current one stays in the page, and the other's records are opened.
     | "chooseOrganization", SignedInMode when not (UpdateTimerKeeping.notKept model).IsEmpty ->
         { model with Announcement = "This browser could not keep your timer, so it would be lost with this organization. Save or discard it first." }, []
+    | "chooseOrganization", SignedInMode when UpdateTimerKeeping.leaveWarns model ->
+        { model with Announcement = "Some of your changes are in this page only, so they would be lost with this organization. Wait until they are sent." }, []
     | "chooseOrganization", SignedInMode when value <> model.Session.OrganizationId ->
         match model.Deployment |> Option.bind (fun config -> Deployment.organization config value) with
         | Some organization ->

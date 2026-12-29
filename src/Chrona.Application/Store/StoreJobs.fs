@@ -19,22 +19,24 @@ open Chrona.Application.StoreState
 open Chrona.Application.StoreUnsentQueue
 open Chrona.Application.StoreIndex
 open Chrona.Application.StorePage
+open Chrona.Application.StoreKeeping
 open Chrona.Application.StoreReads
 open Chrona.Application.StoreSync
 open Chrona.Application.StoreHolding
 open Chrona.Application.StoreOpening
 
 /// This page's own unsent and undecided changes, carried into the records opened next:
-/// where this tab keeps nothing in the browser, they live only here.
-let carriedOver (page: Page) () =
+/// those this browser does not store live only here.
+/// Only into the same records, opened by the same person.
+let carriedOver (page: Page) (session: Session) =
     match page.Opened with
-    | Some state when state.Owned.IsNone -> state.Queue.Entries |> List.filter waits
+    | Some state when state.Session.ActorId = session.ActorId && state.Session.OrganizationId = session.OrganizationId -> state.Queue.Entries |> List.filter (fun entry -> waits entry && (state.Owned.IsNone || not (stored page entry)))
     | _ -> []
 
 let openJob (page: Page) (config: Deployment.DeploymentConfig) (session: Session) (dates: DateOnly list) () =
     async {
         page.ShowLater <- false
-        let carried = carriedOver page ()
+        let carried = carriedOver page session
 
         let! fresh = openFresh page config session dates carried
 
@@ -55,7 +57,7 @@ let reopenJob (page: Page) () =
         | Some(config, session, dates), Some({ Basis = CachedAt _ } as shown) ->
             let dates = dates @ (shown.Months |> Set.toList |> List.map firstOf)
 
-            match! openFresh page config session dates (carriedOver page ()) with
+            match! openFresh page config session dates (carriedOver page session) with
             | Ok messages -> return messages
             | Error(Unopened.Unreachable _) ->
                 scheduleRetry page ()
@@ -79,16 +81,19 @@ let confirmJob (page: Page) () =
         | None -> return [ Update.StoreUnavailable "There is nothing to confirm." ]
     }
 
+/// What a change writes over these records, conditioned on nothing.
+let private operationOn (page: Page) (stored: Stored.Stored) (state: Opened) (request: StoreRequest) =
+    match StoredChanges.changes stored (changeOf request), operationContext state.Session request.CommitId (page.Now ()) with
+    | Ok changes, Ok context when not changes.IsEmpty -> Storage.operation state.Folder context "save changes" changes |> Result.toOption
+    | _ -> None
+
 /// Keeps a change refused before it was queued with the unsent ones, for the
 /// person to decide: it is never sent, so what it would write is made on
 /// nothing stored. One that writes nothing on its own (removing a member who
 /// is gone already) is not kept.
 let keepUndecided (page: Page) (state: Opened) (request: StoreRequest) =
     async {
-        let operation =
-            match StoredChanges.changes Stored.empty (changeOf request), operationContext state.Session request.CommitId (page.Now ()) with
-            | Ok changes, Ok context -> Storage.operation state.Folder context "save changes" changes |> Result.toOption
-            | _ -> None
+        let operation = operationOn page Stored.empty state request
 
         let queued =
             match operation, accountOf state.Session with
@@ -106,7 +111,7 @@ let keepUndecided (page: Page) (state: Opened) (request: StoreRequest) =
             return saved
     }
 
-let commitJob (page: Page) (request: StoreRequest) () =
+let private commitOnce (page: Page) (request: StoreRequest) =
     async {
         let answer outcome = [ Update.StoreAnswered(request.CommitId, outcome) ]
 
@@ -191,6 +196,30 @@ let commitJob (page: Page) (request: StoreRequest) () =
                                 page.Opened <- Some state
                                 return! drain page ()
     }
+
+/// A change's job, unless another tab took the change over before it ran.
+let commitJob (page: Page) (request: StoreRequest) () =
+    async {
+        if page.HandedOver.Remove request.CommitId then
+            return []
+        else
+            let! messages = commitOnce page request
+            do! release page request.CommitId
+            return messages
+    }
+
+/// Commits a change. Its job stores it before it is sent; where the job
+/// must wait, for another or for a month to be read, it is stored now.
+let commit (page: Page) (request: StoreRequest) =
+    let unread (state: Opened) =
+        request.Activities |> List.exists (fun activity -> not (state.Months.Contains(monthOf activity.Occurrence.LocalDate)))
+
+    if page.Busy || page.Opened |> Option.exists unread then
+        request
+        |> keepNow page (fun state request ->
+            operationOn page state.Stored state request |> Option.orElseWith (fun () -> operationOn page Stored.empty state request))
+
+    serial page (commitJob page request)
 
 /// Reads other people's months for a report across people (WI-0039):
 /// one folder each, on demand, with what is already read.

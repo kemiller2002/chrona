@@ -60,6 +60,8 @@
     <Compile Include="StoreApprovalTests.fs" />
     <Compile Include="StoreClockTests.fs" />
     <Compile Include="StoreKeepingTests.fs" />
+    <Compile Include="StoreUnseenTests.fs" />
+    <Compile Include="StoreLandedTests.fs" />
     <Compile Include="StoreInboxTests.fs" />
     <Compile Include="StoreSeparateWorkTests.fs" />
     <Compile Include="StoreAccountTests.fs" />

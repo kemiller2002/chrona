@@ -55,8 +55,13 @@ let leaveJob (page: Page) (choice: Update.UnsentChoice) (unsent: int) () =
 /// Clears Chrona's data from this browser: the queue and the read cache,
 /// for every account (LimenDevice.clear). Refused while anything of
 /// another account's waits unsent here; blocked while another tab holds
-/// the databases open.
-let clearJob (page: Page) () =
+/// the databases open. What it would delete is looked at first: unsent
+/// changes the person was not told of (`knowing`: how many they were, 0 when
+/// if that was not known), in another tab, another organization or out of this
+/// page's reach, are told, and nothing is cleared until they confirm again.
+/// What cannot be read may be another account's: then nothing is cleared,
+/// however often it is confirmed. A queue in localStorage is left as it is.
+let clearJob (page: Page) (knowing: int option) () =
     async {
         let others =
             match page.Opened with
@@ -68,11 +73,29 @@ let clearJob (page: Page) () =
             | Some state -> state.Note = Some "Another account left changes in this browser that have not been sent; they are kept for that account."
             | None -> false
 
-        if others || otherKept then
+        let! found = StoreUnseen.everywhere page
+
+        // One that names no account may be anyone's.
+        let notMine (entry: QueueEntry) =
+            match page.Opened |> Option.bind (fun state -> accountOf state.Session) with
+            | Some who -> not (belongsTo who entry)
+            | None -> true
+
+        let foundOthers = found |> Result.map (List.exists notMine) |> Result.defaultValue false
+        let lost = found |> Result.defaultValue [] |> List.length
+
+        if others || otherKept || foundOthers then
             return
                 [ Update.DeviceCleared(
                       Error "Another account's unsent changes are kept in this browser; clearing it would lose them. That account can send them first."
                   ) ]
+        elif found.IsError then
+            return
+                [ Update.DeviceCleared(
+                      Error "This browser keeps changes that Chrona cannot read. They may be another account's, so nothing was cleared. To remove everything, clear this site's data in the browser's settings: that deletes them too."
+                  ) ]
+        elif lost > 0 && Some lost <> knowing then
+            return [ Update.DeviceHolds lost ]
         else
             // This tab lets go of what it holds first.
             for owned in List.ofSeq page.Held.Values do
@@ -83,6 +106,12 @@ let clearJob (page: Page) () =
             match! Arca.Limen.LimenDevice.clear page.Host with
             | Ok() ->
                 page.Cache <- None
+
+                // Nor is anything held any more for the browser to have lost.
+                match page.Opened with
+                | Some state -> do! page.Host.LocalStorage(LocalStorageRequest.Remove(Arca.Limen.IndexedDbQueue.heldKey state.Folder)) |> Async.Ignore
+                | None -> ()
+
                 page.Opened <- page.Opened |> Option.map (fun state -> { state with Owned = None })
                 return [ Update.DeviceCleared(Ok()) ]
             | Error(_, ReadCacheFailure.Blocked) ->

@@ -89,4 +89,4 @@ let arca (bridge: Bridge) (backend: Backend) (now: unit -> DateTimeOffset) (newK
                 serial page (reconnectJob page)
       Lost = fun () -> if requested then serial page (lostJob page)
       SignedOut = fun choice unsent -> if requested then serial page (leaveJob page choice unsent)
-      ClearDevice = fun () -> if requested then serial page (clearJob page) else memory.ClearDevice() }
+      ClearDevice = fun knowing -> if requested then serial page (clearJob page knowing) else memory.ClearDevice knowing }

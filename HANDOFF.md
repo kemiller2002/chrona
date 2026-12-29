@@ -336,11 +336,29 @@ for the diagnosis, the evidence, and one unexercised watch item.
     only, and says so.
   - A link into another organization waits while a change is in the page only.
   - A try to send counts towards "kept changing" only when GitHub answered.
-  - Known: a tab that opens or takes the queue while the storage is full gets
-    localStorage from Arca. It then does not show or send what IndexedDB
-    holds; the next page opened does.
+  - A tab that opens or takes the queue while the storage is full gets
+    localStorage from Arca, which does not say that a queue is left in
+    IndexedDB. Chrona looks (`StoreUnseen`; reading needs no room), says how
+    many changes it cannot open, and never says that all is saved. With room
+    again, a reload opens them. Changes kept in localStorage meanwhile and
+    not sent move into the queue at the next load that finds it empty. Until
+    then the page says that they wait, and that a reload sends them.
+  - "Clear this device" looks at what it would delete: changes this page did
+    not name, of another tab or organization too, are named and confirmed
+    first; another account's are never cleared. A queue that cannot be read
+    may be another account's, so then nothing is cleared at all. A queue in
+    localStorage is left where it is.
+  - A queued change to time was stored before, and is not reported as changed
+    elsewhere or made again, when its review steps (without any, its audit
+    entries) are stored as sent, and its activities are stored as sent or in
+    a later revision (`Reconcile.decide`). A review step keeps the revision,
+    so the review state is not compared: someone may have decided since.
+    `StoreLandedTests` covers it.
+  - A queued approval or return that is decided again reads the time it
+    covers first; a page just opened has not (`othersIn`).
   - `StoreKeepingTests` (with random runs of two tabs, more of them with
-    `CHRONA_KEEPING_SEEDS`) and `app-kept-changes.spec.js` cover it. The browser
+    `CHRONA_KEEPING_SEEDS`) and `app-kept-changes.spec.js` cover it, and
+    `StoreUnseenTests` and `app-unseen-changes.spec.js` the full storage. The browser
     test kills Chromium at random moments (`CHRONA_KILL_ROUNDS` sets how
     often).
 - Clocks that are behind: a revision is never timed before the one it

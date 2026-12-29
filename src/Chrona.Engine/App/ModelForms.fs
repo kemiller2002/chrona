@@ -199,6 +199,9 @@ type IdentityMode =
 /// (WI-0058): nothing is lost silently, and nothing is left behind on the
 /// device unknowingly.
 type SignOutStep =
+    /// Nothing the page holds is unsent, but this browser holds changes it
+    /// cannot open: the person goes knowing they stay here.
+    | LeavingUnseen
     /// The person chooses: send them now, keep them on this device for this
     /// account (when the deployment allows), or discard them.
     | ChoosingUnsent
@@ -224,6 +227,9 @@ type IdentityState =
       SignOut: SignOutStep option
       /// Clearing this device.
       DeviceClear: DeviceClearStep option
+      /// The unsent changes clearing it would delete, found when the person
+      /// confirmed: asked again, with them named (0: how many is not known).
+      DeviceLoss: int option
       /// Why the device could not be cleared, for the person.
       DeviceNote: string option
       /// Why sending them did not finish, for the person.
@@ -258,6 +264,7 @@ let initialIdentity =
     { Mode = Configuring
       SignOut = None
       DeviceClear = None
+      DeviceLoss = None
       DeviceNote = None
       SignOutNote = None
       Retention = ThisPage

@@ -735,6 +735,13 @@ button.chrona-timer-chip {
   background: var(--forma-color-accent-hover);
 }
 
+/* Forma's destructive variant (forma#186), which .chrona-action would hide. */
+:is(button, a).chrona-action[data-forma-variant="destructive"] {
+  border: 2px solid var(--forma-color-status-danger);
+  background: var(--forma-color-surface-primary);
+  color: var(--forma-color-status-danger);
+}
+
 :is(button, a).chrona-action--quiet {
   min-inline-size: 48px;
   background: transparent;
@@ -1308,6 +1315,40 @@ textarea.chrona-export {
 }
 
 .chrona-conflicts__actions [hidden] {
+  display: none;
+}
+
+/* The account's questions sit in More's narrow column: only the title stands
+   beside the icon, and the rest has the whole width, so that the buttons stay
+   in the window. */
+.chrona-question {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-block: 0;
+}
+
+/* Focused, an answer comes into view whole, above a phone's tab bar. */
+.chrona-question .chrona-link {
+  scroll-margin-block: 6rem;
+}
+
+.chrona-question > .chrona-stack {
+  display: contents;
+}
+
+.chrona-question > .chrona-stack > * {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.chrona-question > .chrona-stack > .chrona-question__title {
+  grid-column: 2;
+  align-self: center;
+  font-weight: 700;
+}
+
+/* Shown only when clearing this browser would lose changes. */
+#clear-device-warning:empty {
   display: none;
 }
 

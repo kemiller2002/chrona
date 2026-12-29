@@ -180,6 +180,41 @@ let ``a submission another page returned is not approved on an old one`` () =
     Assert.Contains("already returned", text)
     Assert.DoesNotContain("withdrew", text)
 
+[<Theory>]
+[<InlineData(true, false)>]
+[<InlineData(true, true)>]
+[<InlineData(false, false)>]
+[<InlineData(false, true)>]
+let ``an approver who acts second on an approved week is told it was approved, in words for an approver`` (approve: bool, offline: bool) =
+    let github, _, approver, first = submitted ()
+    let other = opened github octocat
+
+    if offline then
+        approver.Offline <- true
+        decide approve 3.0 first approver
+        decide true 2.0 first other
+        approver.Offline <- false
+        approver.Wake()
+    else
+        decide true 2.0 first other
+        decide approve 3.0 first approver
+
+    let text = told approver
+    Assert.StartsWith("hubot's time", text)
+    Assert.Contains((if approve then "was already approved" else "was not returned: it was already approved"), text)
+    Assert.Contains("octocat", text)
+    Assert.DoesNotContain("you already submitted", text)
+    Assert.False(viewFlag "hasConflictProblems" approver.Model)
+
+    // Nothing to try again, only to set aside; what is stored stays.
+    match rowsOf "conflicts" approver |> List.exactlyOne |> Map.find "noRetry" with
+    | Chrona.Engine.View.Flag true -> ()
+    | other -> failwith $"%A{other}"
+
+    Assert.Equal(Activity.Approved, state github)
+    let approvals = (opened github hubot).Model.Reviews |> List.filter (fun step -> step.Kind = PeriodReview.Approval)
+    Assert.Single approvals |> ignore
+
 [<Fact>]
 let ``where approval was switched off since, the approver is told it no longer waits`` () =
     let github, _, approver, first = submitted ()

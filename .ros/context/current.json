@@ -4,7 +4,7 @@
   "repository": "chrona",
   "actor": "anthropic/claude-code",
   "startedAt": "2026-09-13T23:27:16.701Z",
-  "updatedAt": "2026-12-29T04:42:58Z",
+  "updatedAt": "2026-12-29T06:37:53Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -4039,6 +4039,48 @@
       },
       "completedAt": "2026-12-29T04:42:58Z",
       "conclusion": "No unreadable records from slow clocks; every change stored before it is counted; 705 tests pass"
+    },
+    {
+      "id": "WI-0098",
+      "type": "task",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "src/Chrona.Domain/Reconcile.fs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/Chrona.Tests/StoreLandedTests.fs"
+        }
+      ],
+      "updatedAt": "2026-12-29T06:37:53Z",
+      "telemetryExecutionIds": [
+        "EXE-20261229T063749029Z-3f7ebe70"
+      ],
+      "latestCheckpoint": {
+        "id": "d2f39b71fe0d53d3a7d2ece4",
+        "recordedAt": "2026-12-29T06:37:51Z",
+        "executionId": "EXE-20261229T063749029Z-3f7ebe70",
+        "repository": "chrona",
+        "branch": "claude/unseen-changes",
+        "commit": "2fe2fe2437ba819c75d63ec29f42efc5635c5f79",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/chrona"
+        },
+        "remoteBranch": "claude/unseen-changes",
+        "remoteCommit": "2fe2fe2437ba819c75d63ec29f42efc5635c5f79",
+        "summary": "Unseen changes are named before clearing; stored review steps are not repeated; 741 tests pass",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-29T06:37:53Z",
+      "conclusion": "Unseen changes are named before clearing; stored review steps are not repeated; 741 tests pass"
     }
   ]
 }

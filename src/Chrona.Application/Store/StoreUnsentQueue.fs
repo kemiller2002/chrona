@@ -111,6 +111,16 @@ let noticeOf (queue: Arca.Limen.OwnedQueue) =
         | [] -> None
         | texts -> Some(String.concat " " texts)
 
+/// How many changes wait in localStorage for a load that finds the queue in
+/// IndexedDB empty: Arca moves them then.
+let olderWaiting (queue: Arca.Limen.OwnedQueue) =
+    let notices = (queue.Diagnostics()).Notices
+
+    if notices |> List.exists (function Arca.Limen.QueueNotice.LegacyQueueAdopted _ -> true | _ -> false) then
+        0
+    else
+        notices |> List.tryPick (function Arca.Limen.QueueNotice.LegacyQueuePending entries -> Some entries | _ -> None) |> Option.defaultValue 0
+
 /// Why a queue this tab holds is kept in this page only.
 /// Why unsent changes from an earlier version are neither sent nor held.
 let earlierNote =

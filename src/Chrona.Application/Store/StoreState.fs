@@ -194,3 +194,11 @@ let datesOf (changed: StoredChanges.Changed) =
     @ (changed.Reviews |> List.collect (fun review -> [ review.Period.Start; review.Period.Finish ]))
     @ (changed.Candidates |> List.collect (fun candidate -> candidate.Decisions |> List.map (fun decision -> DateOnly.FromDateTime decision.At.UtcDateTime)))
     |> List.distinct
+
+/// The other people's months a change touches: an approval or a return is
+/// decided on the time it covers, which a page just opened has not read.
+let othersIn (actorId: string) (changed: StoredChanges.Changed) =
+    (changed.Activities |> List.map (fun mine -> mine.ActorId, monthOf mine.Occurrence.LocalDate))
+    @ (changed.Reviews |> List.collect (fun mine -> [ mine.ActorId, monthOf mine.Period.Start; mine.ActorId, monthOf mine.Period.Finish ]))
+    |> List.filter (fun (person, _) -> person <> actorId)
+    |> Set.ofList

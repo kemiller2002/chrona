@@ -120,7 +120,10 @@ type SyncState =
       /// Unsent changes from an earlier version of Chrona that do not say
       /// whose they are (Arca 0.4.0): neither sent nor discarded until the
       /// person decides.
-      Earlier: int }
+      Earlier: int
+      /// Unsent changes in this browser's older storage: once those kept now
+      /// are sent, the page is loaded again to send them.
+      Older: int }
 
 let initialSync =
     { Offline = false
@@ -129,7 +132,8 @@ let initialSync =
       Holder = HeldHere
       Durability = InIndexedDb
       Notice = None
-      Earlier = 0 }
+      Earlier = 0
+      Older = 0 }
 
 /// Which Chrona this page runs (WI-0063): its build, and a newer build the
 /// deployment serves now, if it found one. A page never runs a stale shell
@@ -183,6 +187,10 @@ type StoreState =
       /// Changes of a session that ended, by commit id, that this browser had
       /// not stored: the page still holds them until the records open again.
       LeftInPage: Set<string>
+      /// Unsent changes this browser holds that this page cannot open now
+      /// (its storage was full when it asked for them): how many, or 0 when
+      /// that is not known.
+      Unseen: int option
       /// Where the unsent changes stand.
       Sync: SyncState
       /// How many of the ledger's audit entries were handed to the store.

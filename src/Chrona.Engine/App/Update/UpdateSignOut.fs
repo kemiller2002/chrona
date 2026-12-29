@@ -56,6 +56,10 @@ let canClearDevice (model: Model) =
     && unsentWork model = 0
     && model.Store.Conflicts.IsEmpty
 
+/// The unsent changes clearing this browser would delete, as far as known.
+let clearingLoses (model: Model) =
+    model.Identity.DeviceLoss |> Option.orElse model.Store.Unseen
+
 /// Sending them now: when there are some to send. Whether GitHub can be
 /// reached is found out by trying; if not, the choice comes back.
 let canSendUnsent (model: Model) = not model.Store.Pending.IsEmpty
@@ -101,7 +105,11 @@ let internal onIdentityEvent (name: string) (value: string) (model: Model) =
     // Unsent changes are never left behind unknowingly (WI-0058).
     | "signOut", SignedInMode when unsentWork model > 0 ->
         { model with Identity = { identity with SignOut = Some ChoosingUnsent; SignOutNote = None } }, []
+    | "signOut", SignedInMode when model.Store.Unseen.IsSome ->
+        { model with Identity = { identity with SignOut = Some LeavingUnseen; SignOutNote = None } }, []
     | "signOut", SignedInMode -> model, [ LeaveDevice(NothingUnsent, 0); SignOut ]
+    | "signOutAnyway", SignedInMode when identity.SignOut = Some LeavingUnseen ->
+        { model with Identity = { identity with SignOut = None } }, [ LeaveDevice(NothingUnsent, 0); SignOut ]
     | "signOutSend", SignedInMode when identity.SignOut = Some ChoosingUnsent && canSendUnsent model ->
         { model with Identity = { identity with SignOut = Some SendingUnsent; SignOutNote = None } }, [ SendUnsent ]
     | "signOutKeep", SignedInMode when identity.SignOut = Some ChoosingUnsent && canKeepUnsent model ->
@@ -116,11 +124,11 @@ let internal onIdentityEvent (name: string) (value: string) (model: Model) =
     | "signOutCancel", SignedInMode when identity.SignOut.IsSome && identity.SignOut <> Some DiscardingUnsent ->
         { model with Identity = { identity with SignOut = None; SignOutNote = None } }, []
     | "clearDevice", SignedInMode when canClearDevice model ->
-        { model with Identity = { identity with DeviceClear = Some ConfirmingClear; DeviceNote = None } }, []
+        { model with Identity = { identity with DeviceClear = Some ConfirmingClear; DeviceLoss = None; DeviceNote = None } }, []
     | "clearDeviceConfirmed", SignedInMode when identity.DeviceClear = Some ConfirmingClear && canClearDevice model ->
-        { model with Identity = { identity with DeviceClear = Some Clearing } }, [ ClearDevice ]
+        { model with Identity = { identity with DeviceClear = Some Clearing } }, [ ClearDevice(clearingLoses model) ]
     | "clearDeviceCancel", SignedInMode when identity.DeviceClear = Some ConfirmingClear ->
-        { model with Identity = { identity with DeviceClear = None } }, []
+        { model with Identity = { identity with DeviceClear = None; DeviceLoss = None } }, []
     | "retryStore", SignedInMode when model.Store.Failure.IsSome -> openStore model
     | "confirmAdministrator", SignedInMode when model.Store.Confirmation |> Option.exists snd ->
         { model with Store = { model.Store with Opening = true; Confirmation = None } }, [ ConfirmAdministrator ]

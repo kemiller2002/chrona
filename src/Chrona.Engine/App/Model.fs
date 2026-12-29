@@ -241,6 +241,7 @@ let initial (session: Session) (store: StoreKind) (now: DateTimeOffset) =
           Kept = Set.empty
           KeepProblem = None
           LeftInPage = Set.empty
+          Unseen = None
           Sync = initialSync
           Audited = 0
           Waiting = 0

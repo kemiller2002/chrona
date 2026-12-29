@@ -38,7 +38,8 @@ let sync (page: Page) (state: Opened) (offline: bool) =
           Holder = state.Holder
           Durability = durability
           Notice = state.Notice
-          Earlier = page.EarlierWaiting }
+          Earlier = page.EarlierWaiting
+          Older = state.Owned |> Option.map olderWaiting |> Option.defaultValue 0 }
 
 /// Keeps the queue in this browser, write-ahead. When the browser
 /// refuses, the queue goes on in this page only, and the person is told.
@@ -288,7 +289,7 @@ and drain (page: Page) () : Async<Update.Msg list> =
                                     (OfflineQueue.abandon entry.Sequence "its records cannot be read back" state.Queue)
                                     (fun _ -> [ answer (Failed "A queued change could not be read back and was set aside.") ])
                         | Ok changed ->
-                            match! refresh page state (datesOf changed) with
+                            match! refreshWith page state (datesOf changed) (state.Others + othersIn state.Session.ActorId changed) with
                             | Error _ -> return offline state
                             | Ok fresh ->
                                 // Counted only once GitHub has answered: out

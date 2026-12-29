@@ -113,8 +113,8 @@ let internal requests (env: Env) (state: State) (effects: Update.Effect list) =
             | Update.LeaveDevice(choice, unsent) ->
                 env.Store.SignedOut choice unsent
                 state, requests, immediate
-            | Update.ClearDevice ->
-                env.Store.ClearDevice()
+            | Update.ClearDevice knowing ->
+                env.Store.ClearDevice knowing
                 state, requests, immediate
             | Update.Store request ->
                 env.Store.Commit request

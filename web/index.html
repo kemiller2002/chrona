@@ -239,6 +239,16 @@
         </div>
       </aside>
     </template>
+    <!-- Its storage was full when this page asked for them. -->
+    <template data-if="changesUnseen">
+      <aside class="forma-alert chrona-notice" role="alert" data-tone="attention" id="changes-unseen">
+        <div class="forma-alert__icon" aria-hidden="true">!</div>
+        <div>
+          <p class="forma-alert__title" data-text="changesUnseenTitle"></p>
+          <p data-text="changesUnseenText"></p>
+        </div>
+      </aside>
+    </template>
     <template data-if="hasQueueNotice">
       <aside class="forma-alert chrona-notice" role="status" data-tone="info" id="queue-notice">
         <div class="forma-alert__icon" aria-hidden="true">i</div>
@@ -2037,10 +2047,10 @@
                   <p class="chrona-intro">Signed in with <span data-text="accountProvider"></span> as <strong id="account-login" data-text="accountLogin"></strong>. <span data-text="accountRetention"></span></p>
                   <button type="button" class="chrona-action chrona-action--secondary" id="sign-out" data-event="signOut">Sign out and clear the token</button>
                   <template data-if="signOutChoosing">
-                    <div class="forma-alert chrona-notice" role="alertdialog" aria-labelledby="sign-out-title" data-tone="attention" id="sign-out-choice">
+                    <div class="forma-alert chrona-question" role="alertdialog" aria-labelledby="sign-out-title" data-tone="attention" id="sign-out-choice">
                       <div class="forma-alert__icon" aria-hidden="true">!</div>
                       <div class="chrona-stack">
-                        <p class="forma-alert__title" id="sign-out-title" data-text="signOutSummary"></p>
+                        <p class="forma-alert__title chrona-question__title" id="sign-out-title" data-text="signOutSummary"></p>
                         <p class="chrona-intro" data-text="signOutNote"></p>
                         <div class="chrona-conflicts__actions">
                           <button type="button" class="chrona-action chrona-action--primary" id="sign-out-send" data-event="signOutSend" data-bind-disabled="signOutCannotSend">Send them now, then sign out</button>
@@ -2051,14 +2061,26 @@
                       </div>
                     </div>
                   </template>
+                  <template data-if="signOutUnseen">
+                    <div class="forma-alert chrona-question" role="alertdialog" aria-labelledby="sign-out-unseen-title" data-tone="attention" id="sign-out-unseen">
+                      <div class="forma-alert__icon" aria-hidden="true">!</div>
+                      <div class="chrona-stack">
+                        <p class="forma-alert__title chrona-question__title" id="sign-out-unseen-title" data-text="signOutSummary"></p>
+                        <div class="chrona-conflicts__actions">
+                          <button type="button" class="chrona-action chrona-action--primary" id="sign-out-anyway" data-event="signOutAnyway">Sign out and leave them here</button>
+                          <button type="button" class="chrona-link" id="sign-out-stay" data-event="signOutCancel">Stay signed in</button>
+                        </div>
+                      </div>
+                    </div>
+                  </template>
                   <template data-if="signOutSending">
                     <p class="chrona-intro" role="status" id="sign-out-sending">Sending your changes; you will be signed out once they are stored…</p>
                   </template>
                   <template data-if="signOutConfirming">
-                    <div class="forma-alert chrona-notice" role="alertdialog" aria-labelledby="sign-out-confirm-title" data-tone="attention" id="sign-out-confirm">
+                    <div class="forma-alert chrona-question" role="alertdialog" aria-labelledby="sign-out-confirm-title" data-tone="attention" id="sign-out-confirm">
                       <div class="forma-alert__icon" aria-hidden="true">!</div>
                       <div class="chrona-stack">
-                        <p class="forma-alert__title" id="sign-out-confirm-title" data-text="signOutDiscardText"></p>
+                        <p class="forma-alert__title chrona-question__title" id="sign-out-confirm-title" data-text="signOutDiscardText"></p>
                         <div class="chrona-conflicts__actions">
                           <button type="button" class="chrona-action chrona-action--primary" id="sign-out-discard-confirm" data-event="signOutDiscardConfirmed">Discard and sign out</button>
                           <button type="button" class="chrona-link" data-event="signOutCancel">Keep them and stay signed in</button>
@@ -2074,14 +2096,15 @@
                     <button type="button" class="chrona-action chrona-action--secondary" id="clear-device" data-event="clearDevice">Clear this device</button>
                   </template>
                   <template data-if="clearDeviceConfirming">
-                    <div class="forma-alert chrona-notice" role="alertdialog" aria-labelledby="clear-device-title" data-tone="attention" id="clear-device-confirm">
+                    <div class="forma-alert chrona-question" role="alertdialog" aria-labelledby="clear-device-title" aria-describedby="clear-device-warning clear-device-text" data-tone="attention" id="clear-device-confirm">
                       <div class="forma-alert__icon" aria-hidden="true">!</div>
                       <div class="chrona-stack">
-                        <p class="forma-alert__title" id="clear-device-title">Clear Chrona's data from this browser and sign out?</p>
-                        <p class="chrona-intro">What this browser keeps to open your records offline is removed, for every account who signed in here. Your records on GitHub are untouched. Close Chrona's other tabs first.</p>
+                        <p class="forma-alert__title chrona-question__title" id="clear-device-title">Clear Chrona's data from this browser and sign out?</p>
+                        <p id="clear-device-warning" data-text="clearDeviceWarning"></p>
+                        <p class="chrona-intro" id="clear-device-text" data-text="clearDeviceText"></p>
                         <div class="chrona-conflicts__actions">
-                          <button type="button" class="chrona-action chrona-action--primary" id="clear-device-confirmed" data-event="clearDeviceConfirmed">Clear and sign out</button>
-                          <button type="button" class="chrona-link" data-event="clearDeviceCancel">Keep them</button>
+                          <button type="button" class="chrona-action" data-forma-variant="destructive" id="clear-device-confirmed" data-event="clearDeviceConfirmed" data-text="clearDeviceConfirmLabel"></button>
+                          <button type="button" class="chrona-link" id="clear-device-keep" data-event="clearDeviceCancel">Keep them</button>
                         </div>
                       </div>
                     </div>

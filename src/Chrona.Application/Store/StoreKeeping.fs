@@ -65,7 +65,7 @@ let private tell (page: Page) (held: Set<string>) (problem: string option) (agai
 /// The queue this tab holds, as the page uses it: every save carries the
 /// changes whose jobs have not run, and every load leaves them out, since
 /// those jobs still take them up.
-let keeping (page: Page) (owned: Arca.Limen.OwnedQueue) : Arca.Limen.OwnedQueue =
+let keeping (page: Page) (folder: Namespace) (owned: Arca.Limen.OwnedQueue) : Arca.Limen.OwnedQueue =
     let durable = owned.Mode <> Arca.Limen.DurabilityMode.MemoryOnly
     let mutable last = OfflineQueue.create OfflinePolicy.QueueWrites
 
@@ -123,7 +123,16 @@ let keeping (page: Page) (owned: Arca.Limen.OwnedQueue) : Arca.Limen.OwnedQueue 
 
     let load () =
         async {
-            match! owned.Store.Load() with
+            let! loaded = owned.Store.Load()
+
+            let! unseen =
+                match owned.Mode, loaded with
+                | Arca.Limen.DurabilityMode.IndexedDb, Ok _ -> async.Return None
+                | _ -> StoreUnseen.inFolder page folder
+
+            page.Bridge.Emit [ Update.ChangesUnseen unseen ]
+
+            match loaded with
             | Ok found ->
                 let ours = page.Incoming |> List.map _.Id |> Set.ofList
 

@@ -85,6 +85,11 @@ type Msg =
     | ElsewhereRead of Elsewhere list
     /// Chrona's data was cleared from this browser, or why it was not.
     | DeviceCleared of Result<unit, string>
+    /// Nothing was cleared: this browser holds this many unsent changes the
+    /// person was not told of (0: how many is not known).
+    | DeviceHolds of changes: int
+    /// Unsent changes this browser holds that this page cannot open now.
+    | ChangesUnseen of int option
     /// The device's kept timer under this key, if any (WI-0055).
     | TimerLoaded of key: string * value: string option
     /// `SaveTimer` wrote nothing: under this key the browser holds this, not
@@ -159,7 +164,7 @@ type Effect =
     | LeaveDevice of UnsentChoice * unsent: int
     /// Clear Chrona's data from this browser, for every account: the queue
     /// and the read cache (LCP-070, LCP-086).
-    | ClearDevice
+    | ClearDevice of knowing: int option
     /// Open the organization's records at the deployment's location, as this
     /// session, reading what these dates need.
     | OpenStore of Deployment.DeploymentConfig * Session * dates: DateOnly list
@@ -230,7 +235,7 @@ let eventNames =
     [ "signIn"; "signInRetention"; "signOut"; "retryStore"; "chooseOrganization"; "confirmAdministrator"; "reloadShell"
       "signOutSend"; "signOutKeep"; "signOutDiscard"; "signOutDiscardConfirmed"; "signOutCancel"; "takeOverQueue"
       "sendEarlier"; "keepEarlier"; "discardEarlier"; "discardEarlierConfirmed"; "discardEarlierCancel"
-      "clearDevice"; "clearDeviceConfirmed"; "clearDeviceCancel"
+      "signOutAnyway"; "clearDevice"; "clearDeviceConfirmed"; "clearDeviceCancel"
       "memberId"; "memberName"; "memberAccess"; "admitMember"; "changeMemberAccess"; "removeMember"
       "keepStored"; "retryChange"; "redoChange"; "acceptOutsideEdit"; "rebuildIndex"
       "goToday"; "goTrack"; "goMore"; "showDate"; "previousDay"; "nextDay"

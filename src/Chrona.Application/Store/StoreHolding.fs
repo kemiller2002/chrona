@@ -146,7 +146,7 @@ let ready (page: Page) (state: Opened) =
                     let! options = queueOptions page ()
                     match! Arca.Limen.LimenQueue.own page.Host options state.Folder with
                     | Arca.Limen.QueueOpening.Owned owned ->
-                        let owned = keeping page owned
+                        let owned = keeping page state.Folder owned
                         page.Held[lock] <- owned
                         return! keep owned state
                     | Arca.Limen.QueueOpening.OwnedElsewhere -> return { state with Owned = None; Holder = HeldElsewhere false; Note = None }
@@ -236,7 +236,7 @@ let adoptJob (page: Page) (owned: Arca.Limen.OwnedQueue) (lock: string) () =
     async {
         match page.Opened with
         | Some state when lockOf state.Folder = lock ->
-            let owned = keeping page owned
+            let owned = keeping page state.Folder owned
             page.Held[lock] <- owned
             let mine = state.Queue.Entries |> List.filter waits
             let! loaded = owned.Store.Load()
@@ -407,7 +407,7 @@ let reconnectJob (page: Page) () =
             let! options = queueOptions page ()
             match! Arca.Limen.LimenQueue.own page.Host options state.Folder with
             | Arca.Limen.QueueOpening.Owned owned ->
-                let owned = keeping page owned
+                let owned = keeping page state.Folder owned
                 page.Held[lock] <- owned
                 // Loaded first: the store reports what it found.
                 let! _ = owned.Store.Load()
@@ -486,6 +486,11 @@ let waiting (page: Page) (config: Deployment.DeploymentConfig) (session: Session
                         let! kept = owned.Store.Load()
                         let notice = noticeOf owned
                         do! owned.Release()
+
+                        if owned.Mode <> Arca.Limen.DurabilityMode.IndexedDb then
+                            let! unseen = StoreUnseen.inFolder page folder
+                            page.Bridge.Emit [ Update.ChangesUnseen unseen ]
+
                         return count kept, notice
                     | _ -> return 0, None
     }
